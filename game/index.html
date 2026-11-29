@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>INKBLADE · 墨刃 — Two-Player Sumi-e Fighting Game</title>
+  <style>
+    :root {
+      --washi: #F2E9D8;
+      --washi-dark: #E3D5BC;
+      --ink: #141210;
+      --ink-soft: #2D2824;
+      --vermilion: #C82820;
+      --vermilion-dark: #9B1C16;
+      --indigo: #1E3A52;
+      --gold: #C9963B;
+      --gold-bright: #E8B84B;
+      --pine: #2F5241;
+      --serif: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK SC", "Palatino Linotype", Georgia, serif;
+      --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #1A1714;
+      color: var(--ink);
+      font-family: var(--serif);
+    }
+
+    .app {
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 10px;
+      gap: 6px;
+      background:
+        repeating-linear-gradient(
+          90deg,
+          rgba(242, 233, 216, 0.02) 0px,
+          rgba(242, 233, 216, 0.02) 2px,
+          transparent 2px,
+          transparent 18px
+        ),
+        #191613;
+    }
+
+    /* Top utility strip */
+    .topbar {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 10px;
+      background: var(--washi);
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0 #0A0908;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      font-size: 15px;
+    }
+
+    .hanko {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 24px;
+      height: 24px;
+      background: var(--vermilion);
+      color: var(--washi);
+      border: 1.5px solid var(--ink);
+      font-size: 14px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .tb-btn {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 9px;
+      background: var(--washi-dark);
+      color: var(--ink);
+      border: 2px solid var(--ink);
+      cursor: pointer;
+      letter-spacing: 0.03em;
+      transition: transform 0.08s, background 0.1s;
+    }
+
+    .tb-btn:hover {
+      background: var(--gold-bright);
+    }
+
+    .tb-btn:active {
+      transform: translate(1px, 1px);
+    }
+
+    .tb-btn.active {
+      background: var(--vermilion);
+      color: var(--washi);
+    }
+
+    /* Stage container: keeps crisp 16:9 canvas centered and unclipped */
+    .stage-wrap {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .canvas-frame {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      max-width: calc((100vh - 94px) * 16 / 9);
+      max-height: calc((100vw - 20px) * 9 / 16);
+      aspect-ratio: 16 / 9;
+      background: var(--washi);
+      border: 3px solid var(--ink);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+
+    canvas#gameCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Woodblock Overlays */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(20, 18, 16, 0.62);
+      z-index: 10;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    .scroll-panel {
+      width: 100%;
+      max-width: 880px;
+      background: var(--washi);
+      border: 4px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 20px 24px;
+      position: relative;
+      max-height: 100%;
+      overflow-y: auto;
+    }
+
+    .scroll-panel::before {
+      content: "";
+      position: absolute;
+      inset: 5px;
+      border: 1.5px solid rgba(20, 18, 16, 0.28);
+      pointer-events: none;
+    }
+
+    /* Title Screen */
+    .title-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 3px solid var(--ink);
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      gap: 12px;
+    }
+
+    .title-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .title-seal {
+      width: 62px;
+      height: 62px;
+      background: var(--vermilion);
+      color: var(--washi);
+      border: 3px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      font-weight: 900;
+      line-height: 1.05;
+      flex-shrink: 0;
+    }
+
+    .title-main h1 {
+      font-size: 40px;
+      letter-spacing: 0.14em;
+      line-height: 1;
+      color: var(--ink);
+    }
+
+    .title-main .subtitle {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      color: var(--vermilion);
+      margin-top: 4px;
+    }
+
+    .title-badge {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--ink);
+      color: var(--gold-bright);
+      padding: 6px 10px;
+      text-align: right;
+      line-height: 1.45;
+    }
+
+    .cta-grid {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr 0.9fr;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .btn-wood {
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 15px;
+      letter-spacing: 0.06em;
+      padding: 12px 10px;
+      background: var(--washi-dark);
+      color: var(--ink);
+      border: 3px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      transition: transform 0.08s, background 0.1s;
+    }
+
+    .btn-wood:hover {
+      background: var(--gold-bright);
+      transform: translate(-1px, -1px);
+      box-shadow: 5px 5px 0 var(--ink);
+    }
+
+    .btn-wood:active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0 var(--ink);
+    }
+
+    .btn-wood.primary {
+      background: var(--vermilion);
+      color: var(--washi);
+    }
+
+    .btn-wood.primary:hover {
+      background: var(--vermilion-dark);
+    }
+
+    .btn-wood.secondary {
+      background: var(--indigo);
+      color: var(--washi);
+    }
+
+    .btn-wood.secondary:hover {
+      background: #162B3D;
+    }
+
+    .btn-wood small {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.9;
+      letter-spacing: 0.04em;
+    }
+
+    /* Controls Sheet inside Title / Pause */
+    .controls-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .ctrl-box {
+      background: var(--washi-dark);
+      border: 2px solid var(--ink);
+      padding: 10px 12px;
+    }
+
+    .ctrl-box h3 {
+      font-family: var(--mono);
+      font-size: 12px;
+      letter-spacing: 0.08em;
+      padding-bottom: 5px;
+      margin-bottom: 6px;
+      border-bottom: 2px solid var(--ink);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .ctrl-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      padding: 2.5px 0;
+    }
+
+    kbd {
+      display: inline-block;
+      background: var(--washi);
+      border: 1.5px solid var(--ink);
+      box-shadow: 1.5px 1.5px 0 var(--ink);
+      padding: 1px 5px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+
+    .mechanics-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+    }
+
+    .mech-pill {
+      background: var(--ink);
+      color: var(--washi);
+      padding: 6px 8px;
+      border-left: 4px solid var(--vermilion);
+      line-height: 1.35;
+    }
+
+    .mech-pill strong {
+      color: var(--gold-bright);
+      display: block;
+      margin-bottom: 1px;
+    }
+
+    /* Fighter & Stage Select */
+    .select-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin: 10px 0 14px;
+    }
+
+    .fighter-card {
+      background: var(--washi-dark);
+      border: 3px solid var(--ink);
+      padding: 10px;
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.08s;
+    }
+
+    .fighter-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .fighter-card.sel-p1 {
+      outline: 3px solid var(--vermilion);
+      outline-offset: 2px;
+    }
+
+    .fighter-card.sel-p2 {
+      box-shadow: inset 0 0 0 3px var(--indigo);
+    }
+
+    .fc-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .fc-kanji {
+      width: 34px;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--washi);
+      font-size: 20px;
+      font-weight: 900;
+      border: 2px solid var(--ink);
+      flex-shrink: 0;
+    }
+
+    .fc-name {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+    }
+
+    .fc-arch {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--vermilion);
+    }
+
+    .fc-bio {
+      font-family: var(--mono);
+      font-size: 10px;
+      line-height: 1.35;
+      margin-bottom: 6px;
+      color: var(--ink-soft);
+      min-height: 40px;
+    }
+
+    .fc-stats {
+      font-family: var(--mono);
+      font-size: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .fc-tags {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      display: flex;
+      gap: 4px;
+    }
+
+    .pick-tag {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 5px;
+      color: var(--washi);
+      border: 1.5px solid var(--ink);
+    }
+
+    .pick-tag.p1 { background: var(--vermilion); }
+    .pick-tag.p2 { background: var(--indigo); }
+
+    .select-options {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      border-top: 2px solid var(--ink);
+      padding-top: 12px;
+    }
+
+    .opt-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    /* Match Over & Pause modal */
+    .modal-narrow {
+      max-width: 560px;
+      text-align: center;
+    }
+
+    .victory-kanji {
+      display: inline-flex;
+      width: 68px;
+      height: 68px;
+      align-items: center;
+      justify-content: center;
+      background: var(--vermilion);
+      color: var(--washi);
+      border: 3px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      font-size: 36px;
+      font-weight: 900;
+      margin-bottom: 10px;
+    }
+
+    .victory-title {
+      font-size: 32px;
+      letter-spacing: 0.1em;
+      margin-bottom: 4px;
+    }
+
+    .victory-sub {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-bottom: 16px;
+    }
+
+    .modal-actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+
+    /* Bottom quick controls bar */
+    .bottombar {
+      width: 100%;
+      max-width: 1280px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 4px 12px;
+      background: var(--washi);
+      border: 2.5px solid var(--ink);
+      box-shadow: 3px 3px 0 #0A0908;
+      font-family: var(--mono);
+      font-size: 11px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+
+    .bottombar span strong {
+      color: var(--vermilion);
+    }
+
+    @media (max-width: 900px) {
+      .cta-grid { grid-template-columns: 1fr 1fr; }
+      .select-grid { grid-template-columns: 1fr 1fr; }
+      .mechanics-strip { grid-template-columns: 1fr 1fr; }
+      .controls-grid { grid-template-columns: 1fr; }
+      .bottombar { font-size: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Utility Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="hanko">墨</span>
+        <span>INKBLADE · 墨刃</span>
+      </div>
+      <div class="toolbar">
+        <button id="btnToggleCpu" class="tb-btn active" title="Switch Player 2 between CPU and Local Human">P2: CPU</button>
+        <button id="btnDiff" class="tb-btn" title="Cycle CPU difficulty">AI: MASTER</button>
+        <button id="btnHitbox" class="tb-btn" title="Toggle Hitbox/Hurtbox overlay (B)">HITBOX: OFF</button>
+        <button id="btnBgm" class="tb-btn active" title="Toggle Taiko Rhythm">TAIKO: ON</button>
+        <button id="btnMute" class="tb-btn" title="Mute All Audio (M)">SFX: ON</button>
+        <button id="btnPause" class="tb-btn" title="Pause / Controls (Esc)">MENU [ESC]</button>
+      </div>
+    </header>
+
+    <!-- Main 16:9 Stage Frame -->
+    <main class="stage-wrap">
+      <div class="canvas-frame">
+        <canvas id="gameCanvas" width="1280" height="720"></canvas>
+
+        <!-- TITLE OVERLAY -->
+        <section id="overlayTitle" class="overlay visible" aria-label="Title Screen">
+          <div class="scroll-panel">
+            <div class="title-header">
+              <div class="title-left">
+                <div class="title-seal"><span>墨</span><span>刃</span></div>
+                <div class="title-main">
+                  <h1>INKBLADE</h1>
+                  <div class="subtitle">SUMI-E WOODBLOCK WEAPON DUEL · BEST OF 3</div>
+                </div>
+              </div>
+              <div class="title-badge">
+                4 WARRIORS · 3 STAGES<br />
+                1P VS CPU &amp; 2P LOCAL<br />
+                100% OFFLINE · 60 FPS
+              </div>
+            </div>
+
+            <div class="cta-grid">
+              <button id="btnQuickCpu" class="btn-wood primary">
+                <span>1P VS CPU · QUICK DUEL</span>
+                <small>[ENTER] INSTANT MATCH</small>
+              </button>
+              <button id="btnQuick2p" class="btn-wood secondary">
+                <span>2P LOCAL VERSUS</span>
+                <small>SAME KEYBOARD DUEL</small>
+              </button>
+              <button id="btnOpenSelect" class="btn-wood">
+                <span>SELECT WARRIORS</span>
+                <small>4 FIGHTERS · 3 STAGES</small>
+              </button>
+              <button id="btnTraining" class="btn-wood">
+                <span>DOJO</span>
+                <small>TRAINING + HITBOXES</small>
+              </button>
+            </div>
+
+            <div class="controls-grid">
+              <div class="ctrl-box">
+                <h3><span>PLAYER 1 (LEFT)</span><span style="color:var(--vermilion)">WASD + FGHR</span></h3>
+                <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>A</kbd><kbd>D</kbd> / <kbd>S</kbd> / <kbd>W</kbd></span></div>
+                <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>F</kbd> / <kbd>G</kbd></span></div>
+                <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>H</kbd> (or hold Back)</span></div>
+                <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>R</kbd> / <kbd>Fwd+R</kbd> / <kbd>W+R</kbd></span></div>
+                <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>F+G</kbd> / <kbd>S+R</kbd></span></div>
+              </div>
+              <div class="ctrl-box">
+                <h3><span>PLAYER 2 (RIGHT / CPU)</span><span style="color:var(--indigo)">ARROWS + JKLI</span></h3>
+                <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>←</kbd><kbd>→</kbd> / <kbd>↓</kbd> / <kbd>↑</kbd></span></div>
+                <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>J</kbd> / <kbd>K</kbd> (or Num 1/2)</span></div>
+                <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>L</kbd> (or hold Back)</span></div>
+                <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>I</kbd> / <kbd>Fwd+I</kbd> / <kbd>↑+I</kbd></span></div>
+                <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>J+K</kbd> / <kbd>↓+I</kbd></span></div>
+              </div>
+            </div>
+
+            <div class="mechanics-strip">
+              <div class="mech-pill"><strong>CHAIN COMBOS</strong>F → F → G → Special cancels cleanly on hit!</div>
+              <div class="mech-pill"><strong>見切 MIKIRI PARRY</strong>Tap Block right before impact for +20 Spirit &amp; counter!</div>
+              <div class="mech-pill"><strong>鍔 WEAPON CLASH</strong>Simultaneous slashes spark a steel recoil reset!</div>
+              <div class="mech-pill"><strong>DASH &amp; GUARD BREAK</strong>Double-tap ←/→ to dash. Break guards to stun!</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- FIGHTER & STAGE SELECT OVERLAY -->
+        <section id="overlaySelect" class="overlay" aria-label="Character Select">
+          <div class="scroll-panel">
+            <div class="title-header" style="margin-bottom:10px;padding-bottom:8px;">
+              <div>
+                <h2 style="font-size:24px;letter-spacing:0.1em;">WARRIOR &amp; STAGE SELECT</h2>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
+                  CLICK TO PICK <span id="selectTurnLabel">PLAYER 1</span> (OR TOGGLE P1 / P2 SLOT BELOW)
+                </div>
+              </div>
+              <div class="opt-group">
+                <button id="btnSlotP1" class="tb-btn active">PICKING: P1</button>
+                <button id="btnSlotP2" class="tb-btn">PICKING: P2</button>
+              </div>
+            </div>
+
+            <div id="fighterCards" class="select-grid"></div>
+
+            <div class="select-options">
+              <div class="opt-group">
+                <span>STAGE:</span>
+                <button class="tb-btn stage-btn active" data-stage="0">TORII BRIDGE</button>
+                <button class="tb-btn stage-btn" data-stage="1">BAMBOO MOON</button>
+                <button class="tb-btn stage-btn" data-stage="2">ASH SHRINE</button>
+              </div>
+              <div class="opt-group">
+                <span>MODE:</span>
+                <button id="btnSelCpu" class="tb-btn active">1P VS CPU</button>
+                <button id="btnSel2p" class="tb-btn">2P LOCAL</button>
+                <button id="btnSelTrain" class="tb-btn">DOJO</button>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
+              <button id="btnSelectBack" class="tb-btn" style="padding:8px 16px;">BACK</button>
+              <button id="btnStartSelected" class="tb-btn active" style="padding:8px 24px;font-size:13px;">BEGIN DUEL!</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- PAUSE / MOVESET OVERLAY -->
+        <section id="overlayPause" class="overlay" aria-label="Pause Menu">
+          <div class="scroll-panel modal-narrow">
+            <div class="victory-kanji">休</div>
+            <h2 class="victory-title">DUEL PAUSED</h2>
+            <p class="victory-sub">Tip: Double-tap Left/Right to Dash · Tap Block right before hit to Mikiri Parry!</p>
+            <div class="modal-actions" style="margin-bottom:12px;">
+              <button id="btnResume" class="btn-wood primary"><span>RESUME</span><small>[ESC]</small></button>
+              <button id="btnRestartRound" class="btn-wood"><span>REMATCH</span><small>RESET SCORE</small></button>
+              <button id="btnPauseSelect" class="btn-wood"><span>WARRIORS</span><small>CHANGE PICK</small></button>
+            </div>
+            <button id="btnPauseTitle" class="tb-btn" style="width:100%;padding:8px;">RETURN TO TITLE SCREEN</button>
+          </div>
+        </section>
+
+        <!-- MATCH OVER / VICTORY OVERLAY -->
+        <section id="overlayMatchOver" class="overlay" aria-label="Match Victory">
+          <div class="scroll-panel modal-narrow">
+            <div id="winSeal" class="victory-kanji">勝</div>
+            <h2 id="winHeadline" class="victory-title">KAZE WINS!</h2>
+            <p id="winSub" class="victory-sub">FINAL SCORE: 2 – 0</p>
+            <div class="modal-actions">
+              <button id="btnRematch" class="btn-wood primary"><span>REMATCH</span><small>[ENTER] PLAY AGAIN</small></button>
+              <button id="btnOverSelect" class="btn-wood secondary"><span>WARRIORS</span><small>NEW MATCHUP</small></button>
+              <button id="btnOverTitle" class="btn-wood"><span>TITLE</span><small>MAIN MENU</small></button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+
+    <!-- Bottom Always-Visible Controls Strip -->
+    <footer class="bottombar">
+      <span><strong>P1:</strong> <kbd>WASD</kbd> Move/Jump · <kbd>F</kbd> Light · <kbd>G</kbd> Heavy · <kbd>H</kbd> Block/Parry · <kbd>R</kbd> Special · <kbd>F+G</kbd> Throw · <kbd>S+R</kbd> Super</span>
+      <span><strong>P2:</strong> <kbd>Arrows</kbd> Move/Jump · <kbd>J</kbd> Light · <kbd>K</kbd> Heavy · <kbd>L</kbd> Block/Parry · <kbd>I</kbd> Special · <kbd>J+K</kbd> Throw · <kbd>↓+I</kbd> Super</span>
+    </footer>
+  </div>
+
+  <!-- Zero-build local scripts (works identically on file:// and http://) -->
+  <script src="src/audio.js"></script>
+  <script src="src/data.js"></script>
+  <script src="src/vfx.js"></script>
+  <script src="src/fighter.js"></script>
+  <script src="src/ai.js"></script>
+  <script src="src/renderer.js"></script>
+  <script src="src/game.js"></script>
+  <script>
+    (function () {
+      'use strict';
+      const IB = window.InkBlade;
+      const canvas = document.getElementById('gameCanvas');
+
+      const overlays = {
+        title: document.getElementById('overlayTitle'),
+        select: document.getElementById('overlaySelect'),
+        paused: document.getElementById('overlayPause'),
+        matchOver: document.getElementById('overlayMatchOver'),
+      };
+
+      const btnToggleCpu = document.getElementById('btnToggleCpu');
+      const btnDiff = document.getElementById('btnDiff');
+      const btnHitbox = document.getElementById('btnHitbox');
+      const btnBgm = document.getElementById('btnBgm');
+      const btnMute = document.getElementById('btnMute');
+
+      const diffs = ['rookie', 'master', 'demon'];
+      let diffIdx = 1;
+      let selectMode = 'cpu';
+      let selectSlot = 0; // 0 = P1, 1 = P2
+      let selP1 = 0;
+      let selP2 = 1;
+      let selStage = 0;
+
+      function showOverlay(name) {
+        for (const k of Object.keys(overlays)) {
+          overlays[k].classList.toggle('visible', k === name);
+        }
+      }
+
+      function syncTopbar(g) {
+        btnToggleCpu.textContent = g.p2IsCpu ? 'P2: CPU' : 'P2: HUMAN';
+        btnToggleCpu.classList.toggle('active', g.p2IsCpu);
+        btnDiff.textContent = 'AI: ' + IB.cpu.difficulty.toUpperCase();
+        btnHitbox.textContent = 'HITBOX: ' + (g.showHitboxes ? 'ON' : 'OFF');
+        btnHitbox.classList.toggle('active', g.showHitboxes);
+        btnBgm.textContent = 'TAIKO: ' + (IB.sound.bgmEnabled ? 'ON' : 'OFF');
+        btnBgm.classList.toggle('active', IB.sound.bgmEnabled);
+        btnMute.textContent = IB.sound.muted ? 'SFX: MUTED' : 'SFX: ON';
+        btnMute.classList.toggle('active', !IB.sound.muted);
+      }
+
+      const game = new IB.GameEngine(canvas, {
+        onScreenChange(screen, g) {
+          if (screen === 'playing') {
+            showOverlay(null);
+          } else if (screen === 'matchOver') {
+            const w = g.fighters[g.winnerIdx];
+            const tag = g.winnerIdx === 0 ? 'PLAYER 1' : g.p2IsCpu ? 'CPU' : 'PLAYER 2';
+            document.getElementById('winSeal').textContent = w ? w.data.kanji : '勝';
+            document.getElementById('winHeadline').textContent = `${w ? w.data.name : ''} WINS!`;
+            document.getElementById('winSub').textContent = `${tag} VICTORY  ·  FINAL SCORE ${g.wins[0]} – ${g.wins[1]}`;
+            showOverlay('matchOver');
+          } else {
+            showOverlay(screen);
+          }
+          syncTopbar(g);
+        },
+        onAudioChange() {
+          syncTopbar(game);
+        },
+      });
+
+      // Expose clean inspection handle for verification
+      window.__INKBLADE__ = game;
+
+      // Render fighter cards in select overlay
+      function renderFighterCards() {
+        const container = document.getElementById('fighterCards');
+        container.innerHTML = '';
+        IB.FIGHTERS.forEach((f, idx) => {
+          const card = document.createElement('div');
+          card.className = 'fighter-card' + (idx === selP1 ? ' sel-p1' : '') + (idx === selP2 ? ' sel-p2' : '');
+          const bars = (n) => '■'.repeat(n) + '□'.repeat(5 - n);
+          const tags =
+            (idx === selP1 ? '<span class="pick-tag p1">P1</span>' : '') +
+            (idx === selP2 ? '<span class="pick-tag p2">' + (selectMode === 'cpu' ? 'CPU' : 'P2') + '</span>' : '');
+          card.innerHTML = `
+            <div class="fc-tags">${tags}</div>
+            <div class="fc-head">
+              <div class="fc-kanji" style="background:${f.palette.primary}">${f.kanji}</div>
+              <div>
+                <div class="fc-name">${f.name}</div>
+                <div class="fc-arch">${f.archetype}</div>
+              </div>
+            </div>
+            <div class="fc-bio">${f.bio}</div>
+            <div class="fc-stats">
+              <div>PWR ${bars(f.stats.power)}</div>
+              <div>SPD ${bars(f.stats.speed)}</div>
+              <div>RCH ${bars(f.stats.reach)}</div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            IB.sound.init();
+            IB.sound.uiClick();
+            if (selectSlot === 0) {
+              selP1 = idx;
+              selectSlot = 1;
+            } else {
+              selP2 = idx;
+              selectSlot = 0;
+            }
+            syncSelectUI();
+          });
+          container.appendChild(card);
+        });
+      }
+
+      function syncSelectUI() {
+        document.getElementById('btnSlotP1').classList.toggle('active', selectSlot === 0);
+        document.getElementById('btnSlotP2').classList.toggle('active', selectSlot === 1);
+        document.getElementById('selectTurnLabel').textContent =
+          selectSlot === 0 ? 'PLAYER 1' : selectMode === 'cpu' ? 'CPU OPPONENT' : 'PLAYER 2';
+        document.getElementById('btnSelCpu').classList.toggle('active', selectMode === 'cpu');
+        document.getElementById('btnSel2p').classList.toggle('active', selectMode === 'versus');
+        document.getElementById('btnSelTrain').classList.toggle('active', selectMode === 'training');
+        document.querySelectorAll('.stage-btn').forEach((b) => {
+          b.classList.toggle('active', Number(b.dataset.stage) === selStage);
+        });
+        renderFighterCards();
+        // Preview fighters & stage live behind overlay!
+        game.stage = IB.STAGES[selStage];
+        game.fighters[0] = new IB.Fighter(0, IB.FIGHTERS[selP1], 390, 1);
+        game.fighters[1] = new IB.Fighter(1, IB.FIGHTERS[selP2], 890, -1);
+      }
+
+      // Wire Title Buttons
+      document.getElementById('btnQuickCpu').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      document.getElementById('btnQuick2p').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        game.startMatch('versus', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      document.getElementById('btnOpenSelect').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiClick();
+        game.screen = 'select';
+        showOverlay('select');
+        syncSelectUI();
+      });
+
+      document.getElementById('btnTraining').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        game.startMatch('training', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      // Wire Select Overlay Buttons
+      document.getElementById('btnSlotP1').addEventListener('click', () => {
+        selectSlot = 0;
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
+      document.getElementById('btnSlotP2').addEventListener('click', () => {
+        selectSlot = 1;
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
+      document.querySelectorAll('.stage-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selStage = Number(btn.dataset.stage);
+          IB.sound.uiClick();
+          IB.vfx.reset(IB.STAGES[selStage]);
+          syncSelectUI();
+        });
+      });
+      document.getElementById('btnSelCpu').addEventListener('click', () => {
+        selectMode = 'cpu';
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
+      document.getElementById('btnSel2p').addEventListener('click', () => {
+        selectMode = 'versus';
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
+      document.getElementById('btnSelTrain').addEventListener('click', () => {
+        selectMode = 'training';
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
+      document.getElementById('btnSelectBack').addEventListener('click', () => {
+        game.returnToMenu('title');
+      });
+      document.getElementById('btnStartSelected').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        game.startMatch(selectMode, selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      // Wire Topbar Buttons
+      btnToggleCpu.addEventListener('click', () => {
+        IB.sound.init();
+        game.toggleP2Cpu();
+        syncTopbar(game);
+      });
+      btnDiff.addEventListener('click', () => {
+        IB.sound.init();
+        diffIdx = (diffIdx + 1) % diffs.length;
+        IB.cpu.setDifficulty(diffs[diffIdx]);
+        IB.sound.uiClick();
+        syncTopbar(game);
+      });
+      btnHitbox.addEventListener('click', () => {
+        IB.sound.init();
+        game.showHitboxes = !game.showHitboxes;
+        IB.sound.uiClick();
+        syncTopbar(game);
+      });
+      btnBgm.addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.toggleBgm();
+        syncTopbar(game);
+      });
+      btnMute.addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.toggleMute();
+        syncTopbar(game);
+      });
+      document.getElementById('btnPause').addEventListener('click', () => {
+        IB.sound.init();
+        if (game.screen === 'playing') game.pauseGame();
+        else if (game.screen === 'paused') game.resumeGame();
+      });
+
+      // Wire Pause & Match Over Buttons
+      document.getElementById('btnResume').addEventListener('click', () => game.resumeGame());
+      document.getElementById('btnRestartRound').addEventListener('click', () => {
+        IB.sound.uiConfirm();
+        game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+      });
+      document.getElementById('btnPauseSelect').addEventListener('click', () => {
+        game.returnToMenu('select');
+        syncSelectUI();
+      });
+      document.getElementById('btnPauseTitle').addEventListener('click', () => game.returnToMenu('title'));
+
+      document.getElementById('btnRematch').addEventListener('click', () => {
+        IB.sound.uiConfirm();
+        game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+      });
+      document.getElementById('btnOverSelect').addEventListener('click', () => {
+        game.returnToMenu('select');
+        syncSelectUI();
+      });
+      document.getElementById('btnOverTitle').addEventListener('click', () => game.returnToMenu('title'));
+
+      // Enter key quick-start on Title or Rematch on MatchOver
+      window.addEventListener('keydown', (e) => {
+        if (e.code === 'Enter' && !e.repeat) {
+          if (game.screen === 'title') {
+            e.preventDefault();
+            IB.sound.init();
+            IB.sound.uiConfirm();
+            game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
+          } else if (game.screen === 'matchOver') {
+            e.preventDefault();
+            IB.sound.init();
+            IB.sound.uiConfirm();
+            game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+          }
+        }
+      });
+
+      syncSelectUI();
+      syncTopbar(game);
+      game.startLoop();
+    })();
+  </script>
+</body>
+</html>
