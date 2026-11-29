@@ -1,3 +1,8 @@
+// INKBLADE (墨刃) — make.fun submission entrypoint for the best-two-player-fighting-game bounty.
+// Packages the offline sumi-e & ukiyo-e two-player fighting game located in game/ along with
+// screenshots/ into the output directory and generates dossier.json via the vendored helper.
+// Supports local same-keyboard 2P duels, 1P vs CPU (3 tiers), and Dojo training with zero network deps.
+
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
@@ -31,6 +36,9 @@ if (existsSync(join(here, 'screenshots'))) cpSync(join(here, 'screenshots'), joi
 // scorer would refuse (more than 4 screenshots or one over 256 KiB; more than 993 files in game/ or 48 MiB of game
 // files, in all, or a path under game/ over 1000 bytes: game/ counts beside /output's own 1000-entry cap, its
 // screenshots/ and dossier.json).
+// These dossier caps intentionally mirror the make.fun gate scorer's exact acceptance limits
+// (text budget, screenshot count/size, total game file count/bytes, and max path length) so
+// running main.ts locally fails fast on the exact same violations the server would reject.
 const caps: DossierCaps = {
   text_max_bytes: 163840,
   screenshots: { max: 4, max_bytes: 262144 },
