@@ -3,6 +3,8 @@
   'use strict';
   const IB = (root.InkBlade = root.InkBlade || {});
 
+  const VISUAL_SCALE = 1.52; // Enlarges fighters visually to ~30% viewport height without altering hitboxes/hurtboxes
+
   class Renderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -59,7 +61,7 @@
       if (game.koFlash > 0) {
         this.drawDramaticBackdrop(ctx, W, H, '#F4EAD5', '#C82820', game.koImpactX, game.koImpactY);
       } else if (game.superFreeze > 0) {
-        this.drawDramaticBackdrop(ctx, W, H, '#141210', '#E8B84B', game.superCaster.x, game.superCaster.y - 80);
+        this.drawDramaticBackdrop(ctx, W, H, '#141210', '#E8B84B', game.superCaster.x, game.superCaster.y - 115);
       } else {
         this.drawStage(ctx, stage, game.frame, this.camX - W * 0.5);
       }
@@ -83,6 +85,11 @@
       this.drawSlashes(ctx);
       this.drawRings(ctx);
       this.drawParticles(ctx);
+
+      // 6b. Near-foreground framing parallax layer (purely edge/bottom depth, never obscures combat)
+      if (game.koFlash <= 0 && game.superFreeze <= 0) {
+        this.drawStageForeground(ctx, stage, game.frame, this.camX - W * 0.5);
+      }
 
       // 7. Training Hitbox / Hurtbox overlay
       if (game.showHitboxes) {
@@ -168,6 +175,9 @@
       ctx.stroke();
       ctx.restore();
 
+      // Sumi-e woodblock cloud ribbons drifting across upper sky
+      this.drawSkyClouds(ctx, stage, frame, camOffset);
+
       // Distant sumi-e mountain ridge (parallax 0.22)
       ctx.save();
       ctx.translate(-camOffset * 0.22, 0);
@@ -248,6 +258,205 @@
       ctx.fillStyle = '#C82820';
       ctx.fillRect(IB.CONFIG.STAGE_LEFT - 18, gy - 12, 8, 12);
       ctx.fillRect(IB.CONFIG.STAGE_RIGHT + 10, gy - 12, 8, 12);
+    }
+
+    drawSkyClouds(ctx, stage, frame, camOffset) {
+      const W = IB.CONFIG.STAGE_W;
+      ctx.save();
+      ctx.translate(-camOffset * 0.18, 0);
+      const drift = (frame * 0.18) % (W + 400);
+      const isDark = stage.id === 'volcano';
+      const cloudColor = isDark ? 'rgba(62, 58, 54, 0.28)' : 'rgba(255, 250, 240, 0.48)';
+      const strokeColor = isDark ? 'rgba(20, 18, 16, 0.22)' : 'rgba(130, 114, 92, 0.22)';
+
+      const bands = [
+        { x: 140, y: 122, w: 310, h: 24 },
+        { x: 760, y: 158, w: 360, h: 28 },
+        { x: 420, y: 242, w: 280, h: 20 },
+        { x: 1050, y: 110, w: 260, h: 22 },
+      ];
+      for (let i = 0; i < bands.length; i++) {
+        const b = bands[i];
+        const bx = ((b.x + drift * (0.4 + i * 0.15)) % (W + 420)) - 220;
+        ctx.fillStyle = cloudColor;
+        ctx.beginPath();
+        ctx.roundRect(bx, b.y, b.w, b.h, b.h * 0.5);
+        ctx.fill();
+        ctx.strokeStyle = strokeColor;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(bx + 18, b.y + b.h);
+        ctx.lineTo(bx + b.w - 18, b.y + b.h);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawStageForeground(ctx, stage, frame, camOffset) {
+      const W = IB.CONFIG.STAGE_W;
+      const H = IB.CONFIG.STAGE_H;
+      const gy = IB.CONFIG.GROUND_Y;
+      const sway = Math.sin(frame * 0.025) * 6;
+
+      ctx.save();
+      // Stronger parallax for near-camera silhouettes
+      ctx.translate(-camOffset * 1.24, 0);
+
+      if (stage.id === 'torii') {
+        // Upper-left & upper-right overhanging gnarled maple boughs (positioned cleanly below HUD name labels!)
+        ctx.strokeStyle = '#181412';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 13;
+        ctx.beginPath();
+        ctx.moveTo(-70, 146);
+        ctx.quadraticCurveTo(85, 174 + sway * 0.3, 230, 214 + sway * 0.5);
+        ctx.moveTo(75, 170);
+        ctx.quadraticCurveTo(145, 142, 208, 160 + sway * 0.4);
+        ctx.stroke();
+
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(W + 70, 152);
+        ctx.quadraticCurveTo(W - 95, 182 - sway * 0.3, W - 240, 220 - sway * 0.5);
+        ctx.moveTo(W - 85, 176);
+        ctx.quadraticCurveTo(W - 155, 148, W - 220, 168 - sway * 0.4);
+        ctx.stroke();
+
+        // Layered crimson & sumi maple foliage clusters
+        const mapleClusters = [
+          { x: 42, y: 168, r: 40, c: '#7D1914' },
+          { x: 122, y: 192, r: 32, c: '#A8221A' },
+          { x: 194, y: 210, r: 24, c: '#C82820' },
+          { x: 172, y: 158, r: 22, c: '#1E1816' },
+          { x: W - 42, y: 174, r: 42, c: '#7D1914' },
+          { x: W - 126, y: 196, r: 34, c: '#A8221A' },
+          { x: W - 204, y: 214, r: 24, c: '#C82820' },
+          { x: W - 178, y: 164, r: 22, c: '#1E1816' },
+        ];
+        for (const cl of mapleClusters) {
+          ctx.fillStyle = cl.c;
+          ctx.globalAlpha = 0.86;
+          ctx.beginPath();
+          ctx.arc(cl.x + sway * 0.35, cl.y + sway * 0.2, cl.r, 0, Math.PI * 2);
+          ctx.arc(cl.x + cl.r * 0.55 + sway * 0.35, cl.y - cl.r * 0.2, cl.r * 0.68, 0, Math.PI * 2);
+          ctx.arc(cl.x - cl.r * 0.45 + sway * 0.35, cl.y + cl.r * 0.18, cl.r * 0.62, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        // Near-camera dark bridge corner posts at bottom edges
+        ctx.fillStyle = '#14110F';
+        ctx.fillRect(-36, gy + 18, 56, H - gy + 20);
+        ctx.fillRect(W - 20, gy + 18, 56, H - gy + 20);
+        ctx.fillStyle = '#C9963B';
+        ctx.fillRect(-40, gy + 14, 64, 10);
+        ctx.fillRect(W - 24, gy + 14, 64, 10);
+      } else if (stage.id === 'bamboo') {
+        // Overarching silhouetted temple eave + bamboo leaf fronds framing side corners below HUD
+        ctx.fillStyle = '#151D17';
+        ctx.beginPath();
+        ctx.moveTo(-60, 128);
+        ctx.quadraticCurveTo(95, 146, 225, 166);
+        ctx.lineTo(208, 180);
+        ctx.quadraticCurveTo(82, 164, -60, 156);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(W + 60, 128);
+        ctx.quadraticCurveTo(W - 95, 146, W - 225, 166);
+        ctx.lineTo(W - 208, 180);
+        ctx.quadraticCurveTo(W - 82, 164, W + 60, 156);
+        ctx.closePath();
+        ctx.fill();
+
+        // Foreground close bamboo stalks on extreme edges
+        const fgStalks = [-10, 26, W - 26, W + 10];
+        for (let i = 0; i < fgStalks.length; i++) {
+          const sx = fgStalks[i];
+          ctx.strokeStyle = '#131A14';
+          ctx.lineWidth = i === 0 || i === 3 ? 22 : 14;
+          ctx.beginPath();
+          ctx.moveTo(sx, H + 30);
+          ctx.quadraticCurveTo(sx + sway * 0.6, H * 0.5, sx + sway * 1.1, 40);
+          ctx.stroke();
+        }
+        // Sweeping bamboo leaf tufts
+        const leafAnchors = [
+          { x: 42, y: 196, dir: 1 },
+          { x: 64, y: 272, dir: 1 },
+          { x: W - 42, y: 204, dir: -1 },
+          { x: W - 64, y: 280, dir: -1 },
+        ];
+        ctx.fillStyle = '#1B281E';
+        for (const la of leafAnchors) {
+          for (let k = -1; k <= 2; k++) {
+            ctx.save();
+            ctx.translate(la.x + sway * 0.5, la.y);
+            ctx.rotate(la.dir * (0.25 + k * 0.24) + sway * 0.012);
+            ctx.beginPath();
+            ctx.ellipse(la.dir * 38, 0, 42, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        }
+      } else {
+        // Ash & Snow Shrine: gnarled snow-dusted shrine pine boughs & dark volcanic rock foreground corners
+        ctx.strokeStyle = '#161413';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 14;
+        ctx.beginPath();
+        ctx.moveTo(-70, 152);
+        ctx.quadraticCurveTo(85, 176 + sway * 0.25, 225, 194 + sway * 0.4);
+        ctx.moveTo(W + 70, 152);
+        ctx.quadraticCurveTo(W - 85, 176 - sway * 0.25, W - 225, 194 - sway * 0.4);
+        ctx.stroke();
+
+        // Pine needle pads with crisp snow crust on top
+        const pads = [
+          { x: 62, y: 168, rx: 62, ry: 20 },
+          { x: 170, y: 188, rx: 46, ry: 16 },
+          { x: W - 62, y: 168, rx: 62, ry: 20 },
+          { x: W - 170, y: 188, rx: 46, ry: 16 },
+        ];
+        for (const p of pads) {
+          ctx.fillStyle = '#1A1A18';
+          ctx.beginPath();
+          ctx.ellipse(p.x + sway * 0.25, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#EFECE4';
+          ctx.beginPath();
+          ctx.ellipse(p.x + sway * 0.25, p.y - p.ry * 0.48, p.rx * 0.82, p.ry * 0.42, 0, Math.PI, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Foreground basalt rock outcrops at bottom corners
+        ctx.fillStyle = '#11100F';
+        ctx.beginPath();
+        ctx.moveTo(-80, H + 40);
+        ctx.lineTo(-40, gy + 24);
+        ctx.lineTo(48, gy + 44);
+        ctx.lineTo(95, H + 40);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(W + 80, H + 40);
+        ctx.lineTo(W + 40, gy + 24);
+        ctx.lineTo(W - 48, gy + 44);
+        ctx.lineTo(W - 95, H + 40);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Subtle dark ink-wash bottom rim vignette framing the foreground floor
+      const rim = ctx.createLinearGradient(0, H - 56, 0, H + 20);
+      rim.addColorStop(0, 'rgba(14, 12, 10, 0)');
+      rim.addColorStop(1, 'rgba(14, 12, 10, 0.52)');
+      ctx.fillStyle = rim;
+      ctx.fillRect(-160, H - 56, W + 320, 80);
+
+      ctx.restore();
     }
 
     drawToriiLandmark(ctx, cx, gy, frame) {
@@ -434,10 +643,11 @@
       for (let i = 0; i < IB.vfx.ghosts.length; i++) {
         const g = IB.vfx.ghosts[i];
         const alpha = (g.life / g.maxLife) * 0.38;
+        const gs = g.scale * VISUAL_SCALE;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(g.x, g.y);
-        ctx.scale(g.facing * g.scale, g.scale);
+        ctx.scale(g.facing * gs, gs);
         ctx.fillStyle = g.tint;
         const h = g.crouch ? 78 : 118;
         ctx.beginPath();
@@ -449,24 +659,25 @@
 
     drawFighter(ctx, f, game) {
       const s = f.data.scale;
+      const vs = s * VISUAL_SCALE;
       const pal = f.data.palette;
 
       // Ground contact shadow
       const alt = Math.max(0, IB.CONFIG.GROUND_Y - f.y);
       const shadowScale = Math.max(0.35, 1 - alt / 320);
       ctx.save();
-      ctx.fillStyle = 'rgba(20, 18, 16, 0.34)';
+      ctx.fillStyle = 'rgba(20, 18, 16, 0.38)';
       ctx.beginPath();
-      ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 4, 42 * s * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 5, 44 * vs * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Flowing cloth ribbon / headband / scarf (world coordinates)
+      // Flowing cloth ribbon / headband / scarf (world coordinates, scaled visually around feet)
       this.drawCloth(ctx, f);
 
       ctx.save();
       ctx.translate(f.x, f.y);
-      ctx.scale(f.facing * s, s);
+      ctx.scale(f.facing * vs, vs);
 
       // Subtle blink during wakeup invulnerability
       if (f.invulnFrames > 0 && f.state === 'wakeup' && Math.floor(game.frame / 2) % 2 === 0) {
@@ -580,177 +791,444 @@
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      // === LEGS / HAKAMA ===
+      // === LEGS / HAKAMA (with sumi-e pleats & feibai dry-brush ink strokes) ===
       ctx.fillStyle = pantsFill;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
 
       // Back leg
       ctx.beginPath();
-      ctx.moveTo(-10, torsoY + 26);
-      ctx.lineTo(-16 - legStride * 0.5, -2);
-      ctx.lineTo(-4 - legStride * 0.5, -2);
-      ctx.lineTo(4, torsoY + 26);
+      ctx.moveTo(-11, torsoY + 26);
+      ctx.lineTo(-18 - legStride * 0.5, -2);
+      ctx.lineTo(-3 - legStride * 0.5, -2);
+      ctx.lineTo(5, torsoY + 26);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
+
+      // Back hakama pleat & kyahan wrap
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-5, torsoY + 30);
+      ctx.lineTo(-10 - legStride * 0.48, -7);
       ctx.stroke();
 
       // Front leg
+      ctx.fillStyle = pantsFill;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
-      ctx.moveTo(-2, torsoY + 26);
-      ctx.lineTo(8 + legStride * 0.65, -2);
-      ctx.lineTo(24 + legStride * 0.65, -2);
-      ctx.lineTo(14, torsoY + 26);
+      ctx.moveTo(-3, torsoY + 26);
+      ctx.lineTo(7 + legStride * 0.65, -2);
+      ctx.lineTo(25 + legStride * 0.65, -2);
+      ctx.lineTo(15, torsoY + 26);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Foot wraps (waraji sandals)
+      // Front hakama pleats + dry-brush feibai highlight streak
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.48)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(5, torsoY + 28);
+      ctx.lineTo(14 + legStride * 0.58, -6);
+      ctx.moveTo(10, torsoY + 30);
+      ctx.lineTo(19 + legStride * 0.6, -8);
+      ctx.stroke();
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(244, 236, 220, 0.24)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(2, torsoY + 32);
+        ctx.lineTo(10 + legStride * 0.52, -12);
+        ctx.stroke();
+      }
+
+      // Foot wraps (tabi socks + waraji sandal straps)
       ctx.fillStyle = '#EAE0CE';
-      ctx.fillRect(-17 - legStride * 0.5, -6, 15, 6);
-      ctx.fillRect(8 + legStride * 0.65, -6, 17, 6);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2;
+      ctx.fillRect(-18 - legStride * 0.5, -6, 16, 6);
+      ctx.strokeRect(-18 - legStride * 0.5, -6, 16, 6);
+      ctx.fillRect(7 + legStride * 0.65, -6, 18, 6);
+      ctx.strokeRect(7 + legStride * 0.65, -6, 18, 6);
+      ctx.fillStyle = pal.accent;
+      ctx.fillRect(-13 - legStride * 0.5, -5, 6, 3);
+      ctx.fillRect(13 + legStride * 0.65, -5, 7, 3);
 
       // === TORSO & HAORI JACKET ===
       ctx.save();
       ctx.translate(0, torsoY + 26);
       ctx.rotate(torsoLean);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.2;
 
       // Rear off-hand arm for depth & martial arts silhouette
       ctx.save();
       ctx.translate(-8, -34);
       ctx.rotate(-armAngle * 0.45 + 0.55);
       ctx.fillStyle = pantsFill;
-      ctx.fillRect(-4, -5, 24, 10);
-      ctx.strokeRect(-4, -5, 24, 10);
+      ctx.fillRect(-4, -5.5, 25, 11);
+      ctx.strokeRect(-4, -5.5, 25, 11);
+      // Wrist wrap
+      ctx.fillStyle = accentFill;
+      ctx.fillRect(15, -5.5, 5, 11);
       ctx.fillStyle = skinFill;
       ctx.beginPath();
-      ctx.arc(21, 0, 5.2, 0, Math.PI * 2);
+      ctx.arc(22, 0, 5.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
 
-      // Flowing back haori coat-tail
+      // Flowing back haori coat-tail with dry-brush hem trim
       ctx.fillStyle = bodyFill;
       ctx.beginPath();
       ctx.moveTo(-16, -4);
-      ctx.lineTo(-27 - Math.sin(t * 0.14) * 3, 20);
-      ctx.lineTo(-8, 18);
+      ctx.lineTo(-29 - Math.sin(t * 0.14) * 3.5, 22);
+      ctx.lineTo(-7, 19);
       ctx.lineTo(-4, -4);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(244, 236, 220, 0.34)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-24 - Math.sin(t * 0.14) * 3, 17);
+        ctx.lineTo(-9, 15);
+        ctx.stroke();
+      }
+
+      // Kaze hip scabbard (saya) protruding behind waist
+      if (f.data.id === 'kaze') {
+        ctx.save();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.fillStyle = '#1A1715';
+        ctx.beginPath();
+        ctx.moveTo(-12, -5);
+        ctx.lineTo(-46, 8);
+        ctx.lineTo(-44, 13);
+        ctx.lineTo(-10, 1);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(-47, 7, 6, 6);
+        ctx.restore();
+      }
 
       // Torso base
       ctx.fillStyle = bodyFill;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(-19, 0);
-      ctx.lineTo(-22, -46);
-      ctx.lineTo(22, -46);
+      ctx.lineTo(-23, -47);
+      ctx.lineTo(23, -47);
       ctx.lineTo(18, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // Crossed kimono lapel (V-neck)
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 3;
+      // White inner juban collar peeking inside kimono V-neck
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : '#F2E9D8';
       ctx.beginPath();
-      ctx.moveTo(-12, -46);
-      ctx.lineTo(6, -16);
-      ctx.moveTo(12, -46);
-      ctx.lineTo(-2, -28);
+      ctx.moveTo(-10, -47);
+      ctx.lineTo(2, -26);
+      ctx.lineTo(11, -47);
+      ctx.closePath();
+      ctx.fill();
+
+      // Crossed kimono lapel (V-neck) + ink fold strokes
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.moveTo(-12, -47);
+      ctx.lineTo(6, -15);
+      ctx.moveTo(12, -47);
+      ctx.lineTo(-2, -27);
       ctx.stroke();
 
-      // Obi sash
+      // Sumi-e feibai (dry-brush) accent lines on torso haori
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.28)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-16, -34);
+        ctx.lineTo(-10, -14);
+        ctx.moveTo(15, -36);
+        ctx.lineTo(12, -16);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(244, 236, 220, 0.25)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-19, -42);
+        ctx.lineTo(-15, -24);
+        ctx.stroke();
+      }
+
+      // Fighter-specific chest details
+      if (f.data.id === 'hotaru') {
+        // Shinobi diagonal sash strap + gold buckle
+        ctx.strokeStyle = accentFill;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-17, -44);
+        ctx.lineTo(14, -12);
+        ctx.stroke();
+      } else if (f.data.id === 'suzaku') {
+        // Shrine vermilion collar trim & crest diamond
+        ctx.strokeStyle = '#C82820';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-13, -46);
+        ctx.lineTo(5, -18);
+        ctx.stroke();
+      }
+
+      // Obi sash + front knot & hanging tail
       ctx.fillStyle = accentFill;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.6;
       ctx.fillRect(-20, -11, 40, 11);
       ctx.strokeRect(-20, -11, 40, 11);
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : pal.secondary;
+      ctx.fillRect(3, -12, 9, 13);
+      ctx.strokeRect(3, -12, 9, 13);
+      // Sash knot tails
+      ctx.fillStyle = accentFill;
+      ctx.beginPath();
+      ctx.moveTo(5, 0);
+      ctx.lineTo(1 + Math.sin(t * 0.16) * 2, 13);
+      ctx.lineTo(9 + Math.sin(t * 0.16) * 2, 11);
+      ctx.lineTo(11, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
 
-      // Tetsu prayer beads
+      // Tetsu prayer beads & shoulder iron rim
       if (f.data.id === 'tetsu') {
+        ctx.fillStyle = '#30343A';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-20, -42, 9, Math.PI * 0.7, Math.PI * 1.9);
+        ctx.fill();
+        ctx.stroke();
         ctx.fillStyle = '#C9963B';
-        for (let b = -14; b <= 14; b += 7) {
+        for (let b = -15; b <= 15; b += 7.5) {
           ctx.beginPath();
-          ctx.arc(b, -38 + Math.abs(b) * 0.3, 4.2, 0, Math.PI * 2);
+          ctx.arc(b, -38 + Math.abs(b) * 0.34, 4.4, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
       }
 
-      // === HEAD & DISTINCTIVE HEADGEAR ===
+      // === HEAD & DISTINCTIVE HEADGEAR (with ink facial brushwork) ===
       ctx.fillStyle = skinFill;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.0;
       ctx.beginPath();
       ctx.arc(2, -62, 16, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // Fierce sumi eye slit
+      // Subtle jaw / cheek shadow
+      if (!hitFlash) {
+        ctx.fillStyle = 'rgba(130, 92, 58, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, -59, 14, Math.PI * 0.12, Math.PI * 0.85);
+        ctx.fill();
+      }
+
+      // Expressive sumi-e eye & angled brow + determined mouth
+      const isFierce = f.state === 'attack' || f.state === 'hitstun';
+      ctx.fillStyle = '#FFF9EE';
+      ctx.fillRect(6, -65, 9, 4);
       ctx.fillStyle = outline;
-      ctx.fillRect(6, -65, 8, 3);
+      ctx.fillRect(9, -65, 4.5, 4);
+      // Angled calligraphic eyebrow
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(4, isFierce ? -69 : -68);
+      ctx.lineTo(15, isFierce ? -65.5 : -67);
+      ctx.stroke();
+      // Mouth stroke (clenched / shout on attack)
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(7, -54);
+      ctx.lineTo(isFierce ? 14 : 12.5, isFierce ? -55 : -54);
+      ctx.stroke();
 
       if (f.data.headgear === 'headband') {
-        // Ronin spiky hair + vermilion headband
+        // Ronin spiky layered hair + feibai highlights + vermilion headband with metal plate
         ctx.fillStyle = '#181614';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.arc(0, -66, 16, Math.PI * 0.95, Math.PI * 2.15);
-        ctx.lineTo(-18, -76);
-        ctx.lineTo(-4, -84);
-        ctx.lineTo(14, -77);
-        ctx.closePath();
-        ctx.fill();
-        ctx.fillStyle = pal.primary;
-        ctx.fillRect(-15, -72, 33, 6);
-        ctx.strokeRect(-15, -72, 33, 6);
-      } else if (f.data.headgear === 'strawhat') {
-        // Wide conical samurai kasa straw hat
-        ctx.fillStyle = '#D6B97A';
-        ctx.beginPath();
-        ctx.moveTo(-36, -68);
-        ctx.lineTo(2, -92);
-        ctx.lineTo(40, -68);
+        ctx.arc(0, -66, 16.5, Math.PI * 0.92, Math.PI * 2.15);
+        ctx.lineTo(20, -73);
+        ctx.lineTo(13, -78);
+        ctx.lineTo(18, -83);
+        ctx.lineTo(4, -84);
+        ctx.lineTo(-5, -89);
+        ctx.lineTo(-12, -80);
+        ctx.lineTo(-22, -77);
+        ctx.lineTo(-16, -69);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-      } else if (f.data.headgear === 'scarf') {
-        // Kunoichi ninja cowl & gold face wrap
-        ctx.fillStyle = '#17171B';
+        // Hair ink sheen
+        ctx.strokeStyle = 'rgba(244, 236, 220, 0.28)';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(0, -64, 17, Math.PI * 0.85, Math.PI * 2.2);
+        ctx.moveTo(-10, -77);
+        ctx.lineTo(5, -79);
+        ctx.stroke();
+        // Vermilion hachimaki headband + brass forehead badge
+        ctx.fillStyle = pal.primary;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.fillRect(-15, -72.5, 33, 6.5);
+        ctx.strokeRect(-15, -72.5, 33, 6.5);
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(5, -71.5, 8, 4.5);
+      } else if (f.data.headgear === 'strawhat') {
+        // Wide conical samurai kasa straw hat with woven reed ribs & under-brim shadow
+        ctx.fillStyle = 'rgba(20, 18, 16, 0.55)';
+        ctx.beginPath();
+        ctx.ellipse(2, -67, 26, 5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Glowing fierce eye glint under hat shadow
+        ctx.fillStyle = '#E8B84B';
+        ctx.fillRect(9, -64.5, 5, 2.6);
+
+        ctx.fillStyle = '#D6B97A';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(-38, -68);
+        ctx.quadraticCurveTo(2, -74, 42, -68);
+        ctx.lineTo(2, -94);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        // Woven straw reed lines & top bamboo cap
+        ctx.strokeStyle = 'rgba(72, 52, 26, 0.55)';
+        ctx.lineWidth = 1.5;
+        for (const rx of [-24, -12, 2, 16, 28]) {
+          ctx.beginPath();
+          ctx.moveTo(2, -92);
+          ctx.lineTo(rx, -69);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#4A3728';
+        ctx.beginPath();
+        ctx.arc(2, -92, 4.5, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.data.headgear === 'scarf') {
+        // Kunoichi ninja cowl with cloth folds & gold-trimmed face mask
+        ctx.fillStyle = '#17171B';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.arc(0, -64, 17.5, Math.PI * 0.82, Math.PI * 2.22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Forehead crimson ribbon charm
+        ctx.fillStyle = pal.accent;
+        ctx.fillRect(-13, -73, 28, 4.5);
         ctx.fillStyle = pal.primary;
-        ctx.fillRect(-14, -59, 32, 12);
-        ctx.strokeRect(-14, -59, 32, 12);
+        ctx.fillRect(-14, -59.5, 32, 12.5);
+        ctx.strokeRect(-14, -59.5, 32, 12.5);
+        // Subtle stitch folds on mask
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.35)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(-8, -55);
+        ctx.lineTo(14, -55);
+        ctx.moveTo(-6, -51);
+        ctx.lineTo(12, -51);
+        ctx.stroke();
       } else if (f.data.headgear === 'kitsune') {
-        // White kitsune fox mask with vermilion markings & ears
+        // Flowing dark shrine hair behind fox mask
+        ctx.fillStyle = '#181614';
+        ctx.beginPath();
+        ctx.moveTo(-14, -70);
+        ctx.quadraticCurveTo(-24, -52, -16, -34);
+        ctx.lineTo(-4, -44);
+        ctx.closePath();
+        ctx.fill();
+        // White sculpted kitsune fox mask with vermilion ear & cheek brushwork
         ctx.fillStyle = '#F7F1E4';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.8;
         ctx.beginPath();
         ctx.moveTo(-12, -74);
-        ctx.lineTo(-6, -92);
+        ctx.lineTo(-6, -94);
         ctx.lineTo(3, -76);
-        ctx.lineTo(13, -92);
+        ctx.lineTo(13, -94);
         ctx.lineTo(18, -72);
-        ctx.lineTo(20, -56);
-        ctx.lineTo(6, -47);
+        ctx.lineTo(21, -55);
+        ctx.lineTo(6, -46);
         ctx.lineTo(-10, -56);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Vermilion fox marks
+        // Inner ear crimson accents
         ctx.fillStyle = '#C82820';
-        ctx.fillRect(6, -66, 9, 3);
-        ctx.fillRect(10, -58, 6, 3);
+        ctx.beginPath();
+        ctx.moveTo(-8, -77);
+        ctx.lineTo(-5, -88);
+        ctx.lineTo(-1, -78);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(8, -77);
+        ctx.lineTo(12, -88);
+        ctx.lineTo(15, -76);
+        ctx.closePath();
+        ctx.fill();
+        // Slanted fox eye & whisker brushwork + gold diamond seal
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(6, -66, 9, 3.2);
+        ctx.fillStyle = '#C82820';
+        ctx.fillRect(5, -69, 10, 2.2);
+        ctx.fillRect(10, -58, 7, 2.4);
+        ctx.fillRect(11, -54, 5, 2.2);
+        ctx.fillStyle = '#E8B84B';
+        ctx.beginPath();
+        ctx.moveTo(6, -77);
+        ctx.lineTo(9, -73);
+        ctx.lineTo(6, -69);
+        ctx.lineTo(3, -73);
+        ctx.closePath();
+        ctx.fill();
       }
 
       // === LEAD ARM & WEAPON ===
       ctx.save();
       ctx.translate(8, -36);
       ctx.rotate(armAngle);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.0;
 
-      // Sleeve / arm
+      // Sleeve / arm with cuff trim & ink crease
       ctx.fillStyle = bodyFill;
-      ctx.fillRect(-5, -6, 32, 13);
-      ctx.strokeRect(-5, -6, 32, 13);
+      ctx.beginPath();
+      ctx.moveTo(-5, -6.5);
+      ctx.lineTo(27, -6.5);
+      ctx.lineTo(27, 7.5);
+      ctx.lineTo(-5, 9.5);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = accentFill;
+      ctx.fillRect(20, -6.5, 5, 14);
 
       // Fist
       ctx.fillStyle = skinFill;
@@ -769,15 +1247,31 @@
       ctx.restore(); // arm
       ctx.restore(); // torso
 
-      // Guard / Mikiri Parry barrier visual
+      // Guard / Mikiri Parry barrier visual (enhanced golden calligraphic arc on Mikiri!)
       if (f.state === 'block' || f.parryTimer > 0) {
         ctx.save();
-        ctx.strokeStyle = f.parryTimer > 0 ? '#E8B84B' : '#1E3A52';
-        ctx.lineWidth = f.parryTimer > 0 ? 5 : 4;
-        ctx.globalAlpha = f.parryTimer > 0 ? 0.9 : 0.65;
-        ctx.beginPath();
-        ctx.arc(24, f.crouching ? -46 : -68, 40, -1.05, 1.05);
-        ctx.stroke();
+        if (f.parryTimer > 0) {
+          ctx.strokeStyle = '#FFF5D1';
+          ctx.lineWidth = 7;
+          ctx.globalAlpha = 0.85;
+          ctx.beginPath();
+          ctx.arc(24, f.crouching ? -46 : -68, 44, -1.25, 1.25);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#E8B84B';
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(24, f.crouching ? -46 : -68, 38, -1.15, 1.15);
+          ctx.stroke();
+        } else {
+          ctx.strokeStyle = '#1E3A52';
+          ctx.lineWidth = 4;
+          ctx.globalAlpha = 0.68;
+          ctx.beginPath();
+          ctx.arc(24, f.crouching ? -46 : -68, 40, -1.05, 1.05);
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
@@ -799,17 +1293,28 @@
     drawCloth(ctx, f) {
       if (!f.cloth || f.cloth.length < 2) return;
       ctx.save();
-      ctx.strokeStyle = f.data.headgear === 'scarf' ? f.data.palette.primary : f.data.palette.accent;
-      ctx.lineWidth = f.data.headgear === 'scarf' ? 8 : 5;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
+      const px = (i) => f.x + (f.cloth[i].x - f.x) * VISUAL_SCALE;
+      const py = (i) => f.y + (f.cloth[i].y - f.y) * VISUAL_SCALE;
+
+      // Outer sumi-e ink silhouette border
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = (f.data.headgear === 'scarf' ? 12 : 8.5) * 1.15;
       ctx.beginPath();
-      ctx.moveTo(f.cloth[0].x, f.cloth[0].y);
+      ctx.moveTo(px(0), py(0));
       for (let i = 1; i < f.cloth.length; i++) {
-        ctx.lineTo(f.cloth[i].x, f.cloth[i].y);
+        ctx.lineTo(px(i), py(i));
       }
       ctx.stroke();
-      ctx.strokeStyle = '#141210';
+
+      // Main cloth pigment
+      ctx.strokeStyle = f.data.headgear === 'scarf' ? f.data.palette.primary : f.data.palette.accent;
+      ctx.lineWidth = f.data.headgear === 'scarf' ? 10 : 6.5;
+      ctx.stroke();
+
+      // Subtle dry-brush highlight along cloth crest
+      ctx.strokeStyle = 'rgba(255, 248, 232, 0.35)';
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.restore();
@@ -817,77 +1322,141 @@
 
     drawWeapon(ctx, weapon, pal) {
       ctx.strokeStyle = '#141210';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 2.4;
       if (weapon === 'katana') {
-        // Hilt & tsuba
+        // Wrapped hilt (tsuka) & ornate gold tsuba
+        ctx.fillStyle = '#1B1917';
+        ctx.fillRect(-18, -3.2, 20, 6.4);
+        ctx.strokeRect(-18, -3.2, 20, 6.4);
+        // Diamond tsuka-ito hilt wrap marks
         ctx.fillStyle = pal.accent;
-        ctx.fillRect(-16, -3, 18, 6);
-        ctx.fillRect(1, -9, 4, 18);
+        for (let hx = -15; hx <= -3; hx += 4) {
+          ctx.fillRect(hx, -2.2, 2.2, 4.4);
+        }
+        ctx.fillRect(1, -9.5, 4.5, 19);
+        ctx.strokeRect(1, -9.5, 4.5, 19);
         // Curved gleaming steel blade
         ctx.fillStyle = '#F2EFE8';
         ctx.beginPath();
-        ctx.moveTo(5, -3);
-        ctx.quadraticCurveTo(48, -6, 86, -1);
-        ctx.lineTo(79, 4);
-        ctx.quadraticCurveTo(44, 1, 5, 3);
+        ctx.moveTo(5.5, -3.2);
+        ctx.quadraticCurveTo(48, -6.8, 88, -1.5);
+        ctx.lineTo(80, 4.2);
+        ctx.quadraticCurveTo(44, 1.2, 5.5, 3.2);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        // Darker spine (mune) & wavy hamon temper line
+        ctx.strokeStyle = 'rgba(90, 96, 108, 0.55)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(7, -1.4);
+        ctx.quadraticCurveTo(47, -4.4, 83, -1.2);
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(10, 1.8);
+        ctx.quadraticCurveTo(46, 0.2, 79, 2.6);
         ctx.stroke();
       } else if (weapon === 'kanabo') {
-        // Massive iron studded war-club
+        // Massive iron studded war-club with wrapped grip & metallic facet ridge
         ctx.fillStyle = '#4A3728';
-        ctx.fillRect(-20, -4, 30, 8);
-        ctx.fillStyle = '#30343A';
+        ctx.fillRect(-22, -4, 32, 8);
+        ctx.strokeRect(-22, -4, 32, 8);
+        ctx.fillStyle = '#C9963B';
+        ctx.fillRect(-22, -4.5, 5, 9);
+        ctx.fillRect(5, -4.5, 5, 9);
+        ctx.fillStyle = '#2B2F36';
         ctx.beginPath();
-        ctx.moveTo(10, -5);
-        ctx.lineTo(96, -13);
-        ctx.lineTo(102, 0);
-        ctx.lineTo(96, 13);
-        ctx.lineTo(10, 5);
+        ctx.moveTo(10, -5.5);
+        ctx.lineTo(96, -13.5);
+        ctx.lineTo(103, 0);
+        ctx.lineTo(96, 13.5);
+        ctx.lineTo(10, 5.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Brass studs
+        // Steel facet sheen
+        ctx.strokeStyle = 'rgba(235, 240, 248, 0.34)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(14, -2);
+        ctx.lineTo(94, -5.5);
+        ctx.stroke();
+        // Brass studs (3 rows)
         ctx.fillStyle = '#E8B84B';
-        for (let sx = 28; sx <= 88; sx += 18) {
-          ctx.fillRect(sx - 2, -13, 5, 5);
-          ctx.fillRect(sx - 2, 8, 5, 5);
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 1.2;
+        for (let sx = 26; sx <= 88; sx += 16) {
+          ctx.fillRect(sx - 2, -13.5, 5, 5);
+          ctx.strokeRect(sx - 2, -13.5, 5, 5);
+          ctx.fillRect(sx - 2, -2.5, 5, 5);
+          ctx.fillRect(sx - 2, 8.5, 5, 5);
+          ctx.strokeRect(sx - 2, 8.5, 5, 5);
         }
       } else if (weapon === 'kunai') {
-        // Twin sharp kunai blade + red ring ribbon
-        ctx.fillStyle = '#1C1C20';
+        // Twin sharp kunai blade + ring pommel + crimson ribbon tail
+        ctx.strokeStyle = '#C82820';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-19, 0);
+        ctx.quadraticCurveTo(-28, -5, -34, 4);
+        ctx.stroke();
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.arc(-14, 0, 5, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.fillStyle = '#EAE6DC';
+        ctx.fillStyle = '#262426';
+        ctx.fillRect(-9, -2.5, 9, 5);
+        // Beveled split-tone steel blade
+        ctx.fillStyle = '#F0ECE2';
         ctx.beginPath();
-        ctx.moveTo(0, -6);
-        ctx.lineTo(44, 0);
-        ctx.lineTo(0, 6);
+        ctx.moveTo(0, -6.5);
+        ctx.lineTo(46, 0);
+        ctx.lineTo(0, 6.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(105, 112, 122, 0.38)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(45, 0);
+        ctx.lineTo(0, 6);
+        ctx.closePath();
+        ctx.fill();
       } else if (weapon === 'naginata') {
-        // Long crimson-tasseled polearm
+        // Long crimson-tasseled polearm with gold ferrules & curved glaive
         ctx.fillStyle = '#3B281E';
         ctx.fillRect(-44, -3.5, 114, 7);
         ctx.strokeRect(-44, -3.5, 114, 7);
-        // Crimson tassel
+        ctx.fillStyle = '#E8B84B';
+        ctx.fillRect(-44, -4, 7, 8);
+        ctx.fillRect(62, -4.5, 8, 9);
+        // Multi-strand crimson tassel
         ctx.fillStyle = '#C82820';
         ctx.beginPath();
         ctx.moveTo(68, 2);
-        ctx.lineTo(54, 18);
-        ctx.lineTo(74, 14);
+        ctx.lineTo(52, 20);
+        ctx.lineTo(64, 15);
+        ctx.lineTo(75, 18);
         ctx.closePath();
         ctx.fill();
-        // Curved glaive blade
+        ctx.stroke();
+        // Curved glaive blade + steel fuller groove
         ctx.fillStyle = '#F5F2EA';
         ctx.beginPath();
         ctx.moveTo(70, -4);
-        ctx.quadraticCurveTo(106, -11, 134, -4);
-        ctx.quadraticCurveTo(110, 7, 70, 5);
+        ctx.quadraticCurveTo(106, -12, 136, -4.5);
+        ctx.quadraticCurveTo(110, 7.5, 70, 5);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(110, 118, 128, 0.5)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(74, -1);
+        ctx.quadraticCurveTo(104, -6, 126, -3);
         ctx.stroke();
       }
     }
@@ -1065,15 +1634,18 @@
         ctx.scale(scale, scale);
         ctx.globalAlpha = Math.max(0, alpha);
 
-        // Red/gold hanko seal square
+        // Red/gold hanko seal square (adapts width for 2-kanji stamps like 見切 / 決着)
+        const halfW = s.kanji && s.kanji.length > 1 ? 32 : 24;
+        ctx.fillStyle = '#141210';
+        ctx.fillRect(-halfW - 2, -26, halfW * 2 + 4, 52);
         ctx.fillStyle = s.color;
-        ctx.fillRect(-24, -24, 48, 48);
+        ctx.fillRect(-halfW, -24, halfW * 2, 48);
         ctx.strokeStyle = '#F4EAD5';
         ctx.lineWidth = 2.5;
-        ctx.strokeRect(-20, -20, 40, 40);
+        ctx.strokeRect(-halfW + 4, -20, halfW * 2 - 8, 40);
 
         ctx.fillStyle = '#F4EAD5';
-        ctx.font = 'bold 28px serif';
+        ctx.font = s.kanji && s.kanji.length > 1 ? 'bold 22px serif' : 'bold 28px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(s.kanji, 0, 1);
@@ -1288,8 +1860,18 @@
       const tag = isP1 ? 'P1' : game.p2IsCpu ? 'CPU (' + IB.cpu.difficulty.toUpperCase() + ')' : 'P2';
       ctx.font = 'bold 15px monospace';
       ctx.textAlign = isP1 ? 'left' : 'right';
-      ctx.fillStyle = '#141210';
-      ctx.fillText(`${f.data.name}  [${tag}]`, isP1 ? x + 4 : x + w - 4, y + h + 22);
+      const labelText = `${f.data.name}  [${tag}]`;
+      const labelX = isP1 ? x + 4 : x + w - 4;
+      const labelY = y + h + 22;
+      if (game.superFreeze > 0) {
+        ctx.fillStyle = '#F4EAD5';
+      } else {
+        ctx.strokeStyle = 'rgba(244, 234, 213, 0.85)';
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(labelText, labelX, labelY);
+        ctx.fillStyle = '#141210';
+      }
+      ctx.fillText(labelText, labelX, labelY);
 
       // Round Win Hanko Seals
       const wins = game.wins[idx];

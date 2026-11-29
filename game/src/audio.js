@@ -13,6 +13,7 @@
       this.bgmTimer = null;
       this.bgmStep = 0;
       this.inMatch = false;
+      this.paused = false;
     }
 
     init() {
@@ -247,15 +248,20 @@
       this._osc('sine', 110, 42, 0.45, 0.5, 0.44);
     }
 
+    setPaused(p) {
+      this.paused = !!p;
+    }
+
     // Subtle procedural taiko & shamisen battle beat
     startBgm() {
       this.inMatch = true;
+      this.paused = false;
       if (!this.bgmEnabled || this.bgmTimer) return;
       this.bgmStep = 0;
       const stepMs = 158; // ~95 BPM sixteenth/eighth groove
       const bassScale = [146.83, 146.83, 164.81, 174.61, 220.0, 174.61, 164.81, 130.81];
       this.bgmTimer = setInterval(() => {
-        if (!this.inMatch || !this.bgmEnabled || this.muted || !this.ctx || this.ctx.state !== 'running') {
+        if (!this.inMatch || this.paused || !this.bgmEnabled || this.muted || !this.ctx || this.ctx.state !== 'running') {
           return;
         }
         const s = this.bgmStep % 16;

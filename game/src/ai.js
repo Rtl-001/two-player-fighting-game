@@ -5,14 +5,14 @@
 
   const TIERS = {
     rookie: {
-      thinkMin: 14,
-      thinkMax: 28,
-      blockChance: 0.28,
+      thinkMin: 24,
+      thinkMax: 42,
+      blockChance: 0.16,
       parryChance: 0.02,
-      antiAirChance: 0.18,
-      comboChance: 0.28,
-      superChance: 0.35,
-      aggression: 0.52,
+      antiAirChance: 0.12,
+      comboChance: 0.14,
+      superChance: 0.2,
+      aggression: 0.42,
     },
     master: {
       thinkMin: 7,
@@ -38,7 +38,7 @@
 
   class CPUController {
     constructor() {
-      this.difficulty = 'master';
+      this.difficulty = 'rookie';
       this.thinkTimer = 10;
       this.intent = 'idle';
       this.intentTimer = 0;
@@ -57,7 +57,7 @@
     }
 
     getInput(me, opp, projectiles) {
-      const cfg = TIERS[this.difficulty] || TIERS.master;
+      const cfg = TIERS[this.difficulty] || TIERS.rookie;
       const inp = {
         left: false,
         right: false,
@@ -83,26 +83,40 @@
       // Check incoming danger: enemy attack close or enemy projectile nearby
       let incomingThreat = false;
       let incomingLow = false;
-      if (opp.state === 'attack' && opp.currentMove && dist < (opp.currentMove.range + 65)) {
+      let threatImminent = false;
+      if (opp.state === 'attack' && opp.currentMove && dist < opp.currentMove.range + 65) {
         incomingThreat = true;
         incomingLow = opp.currentMove.type === 'low';
+        // Within Mikiri parry window (PARRY_WINDOW = 7f) of active frames
+        const framesToActive = opp.currentMove.startup - opp.moveFrame;
+        if (framesToActive <= IB.CONFIG.PARRY_WINDOW - 1 && opp.moveFrame < opp.currentMove.startup + opp.currentMove.active) {
+          threatImminent = true;
+        }
       }
       for (let i = 0; i < projectiles.length; i++) {
         const p = projectiles[i];
         if (p.owner !== me && Math.abs(p.x - me.x) < 150) {
           incomingThreat = true;
           incomingLow = false;
+          if (Math.abs(p.x - me.x) < 105) {
+            threatImminent = true;
+          }
         }
       }
 
-      // Reactive defense
+      // Reactive defense (sets both block and optional blockPressed for Mikiri Parry, and preserves defend intent)
       if (incomingThreat && me.grounded && me.canAct()) {
         if (this.intent !== 'defend' && Math.random() < cfg.blockChance * 0.25) {
           this.intent = 'defend';
           this.intentTimer = 16;
-          if (Math.random() < cfg.parryChance) {
+          this.thinkTimer = Math.max(this.thinkTimer, 16);
+          inp.block = true;
+          if (incomingLow) inp.down = true;
+          if (threatImminent && Math.random() < cfg.parryChance) {
             inp.blockPressed = true;
           }
+          this._finalizeEdges(inp);
+          return inp;
         }
       }
 
@@ -143,6 +157,9 @@
         } else if (incomingThreat && Math.random() < cfg.blockChance) {
           this.intent = 'defend';
           this.intentTimer = 15;
+          if (threatImminent && Math.random() < cfg.parryChance) {
+            inp.blockPressed = true;
+          }
         } else if (me.meter >= IB.CONFIG.MAX_METER && dist < 210 && Math.random() < cfg.superChance * 0.45) {
           this.intent = 'super';
           this.intentTimer = 8;
@@ -174,9 +191,12 @@
             this.intentTimer = 14;
           }
         } else {
-          // Close range footsies & mixups
+          // Close range footsies & mixups (Rookie pauses occasionally to give beginners counter openings)
           const r = Math.random();
-          if (opp.state === 'block' && dist < 80 && r < 0.45) {
+          if (this.difficulty === 'rookie' && r < 0.26) {
+            this.intent = 'idle';
+            this.intentTimer = 18;
+          } else if (opp.state === 'block' && dist < 80 && r < 0.45) {
             this.intent = 'throw';
             this.intentTimer = 8;
           } else if (r < 0.34) {
@@ -283,13 +303,15 @@
     }
 
     _finalizeEdges(inp) {
-      const keys = ['left', 'right', 'up', 'light', 'heavy', 'block', 'special'];
+      // Do not auto-synthesize blockPressed from block: Mikiri parry must only fire via explicit parryChance rolls
+      const keys = ['left', 'right', 'up', 'light', 'heavy', 'special'];
       for (const k of keys) {
         if (inp[k] && !this.prev[k]) {
           inp[k + 'Pressed'] = true;
         }
         this.prev[k] = !!inp[k];
       }
+      this.prev.block = !!inp.block;
     }
   }
 

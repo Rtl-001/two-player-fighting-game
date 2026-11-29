@@ -662,13 +662,27 @@
       const pushDir = attacker.x <= this.x ? 1 : -1;
       this.vx = pushDir * (move.knockback * 0.6);
 
+      if (this.hp <= 0) {
+        this.currentMove = null;
+        this.currentMoveKey = null;
+        this.crouching = false;
+        this.blockstun = 0;
+        this.guardBreakTimer = 0;
+        this.state = 'ko';
+        this.vx = pushDir * 11;
+        this.vy = -9.5;
+        this.grounded = false;
+        this.flashFrames = 7;
+        return 'ko';
+      }
+
       if (this.guard <= 0) {
         this.guardBreakTimer = 42;
         this.state = 'hitstun';
         this.hitstun = 42;
         IB.sound.guardBreak();
         IB.vfx.spawnRing(impactX, impactY, 130, '#C82820', 8, 18);
-        IB.vfx.spawnStamp(this.x, this.y - 140, '崩', 'GUARD BREAK!', '#C82820');
+        IB.vfx.spawnStamp(this.x, this.y - 215, '崩', 'GUARD BREAK!', '#C82820');
         return 'break';
       }
       return 'block';

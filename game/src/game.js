@@ -123,8 +123,19 @@
         this.keysDown.delete(e.code);
       });
 
-      window.addEventListener('blur', () => {
+      const handleFocusLoss = () => {
         this.keysDown.clear();
+        this.prevInput = [{}, {}];
+        if (this.screen === 'playing') {
+          this.pauseGame(true);
+        }
+      };
+
+      window.addEventListener('blur', handleFocusLoss);
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          handleFocusLoss();
+        }
       });
     }
 
@@ -206,8 +217,14 @@
       this.hitstop = 0;
       this.shake = 0;
       this.superFreeze = 0;
+      this.superCaster = null;
+      this.superMove = null;
       this.koSlowMo = 0;
       this.koFlash = 0;
+      this.bannerTimer = 0;
+      this.bannerText = '';
+      this.bannerKanji = '';
+      this.bannerSub = '';
       IB.vfx.reset(this.stage);
       IB.cpu.reset();
 
@@ -231,20 +248,55 @@
       return this.p2IsCpu;
     }
 
-    pauseGame() {
+    pauseGame(silent) {
+      if (this.screen !== 'playing') return;
       this.screen = 'paused';
-      IB.sound.uiClick();
+      this.keysDown.clear();
+      this.prevInput = [{}, {}];
+      if (IB.sound.setPaused) IB.sound.setPaused(true);
+      if (!silent) IB.sound.uiClick();
       if (this.ui.onScreenChange) this.ui.onScreenChange('paused', this);
     }
 
     resumeGame() {
+      if (this.screen !== 'paused') return;
       this.screen = 'playing';
+      this.keysDown.clear();
+      this.prevInput = [{}, {}];
+      this.accumulator = 0;
+      this.lastTime = performance.now();
+      if (IB.sound.setPaused) IB.sound.setPaused(false);
       IB.sound.uiClick();
       if (this.ui.onScreenChange) this.ui.onScreenChange('playing', this);
     }
 
     returnToMenu(screen) {
       this.screen = screen || 'title';
+      this.keysDown.clear();
+      this.prevInput = [{}, {}];
+      this.projectiles = [];
+      this.wins = [0, 0];
+      this.roundNum = 1;
+      this.winnerIdx = -1;
+      this.roundState = 'intro';
+      this.roundStateTimer = 0;
+      this.roundTimer = IB.CONFIG.ROUND_TIME;
+      this.hitstop = 0;
+      this.shake = 0;
+      this.superFreeze = 0;
+      this.superCaster = null;
+      this.superMove = null;
+      this.koSlowMo = 0;
+      this.koFlash = 0;
+      this.bannerTimer = 0;
+      this.bannerText = '';
+      this.bannerKanji = '';
+      this.bannerSub = '';
+      this.fighters[0].reset(390, 1);
+      this.fighters[1].reset(890, -1);
+      IB.vfx.reset(this.stage);
+      IB.cpu.reset();
+      if (IB.sound.setPaused) IB.sound.setPaused(false);
       IB.sound.stopBgm();
       IB.sound.uiClick();
       if (this.ui.onScreenChange) this.ui.onScreenChange(this.screen, this);
@@ -418,6 +470,8 @@
       if (
         h1 &&
         h2 &&
+        p1.currentMove &&
+        p2.currentMove &&
         !p1.moveHasHit &&
         !p2.moveHasHit &&
         !p1.currentMove.isThrow &&
@@ -427,7 +481,7 @@
         p1.moveHasHit = true;
         p2.moveHasHit = true;
         const cx = (p1.x + p2.x) * 0.5;
-        const cy = (p1.y + p2.y) * 0.5 - 76;
+        const cy = (p1.y + p2.y) * 0.5 - 110;
         p1.vx = -p1.facing * 9;
         p2.vx = -p2.facing * 9;
         p1.meter = Math.min(IB.CONFIG.MAX_METER, p1.meter + 10);
@@ -436,20 +490,22 @@
         this.shake = 9;
         IB.sound.clash();
         IB.vfx.spawnBlockSparks(cx, cy, true);
-        IB.vfx.spawnStamp(cx, cy - 60, '鍔', 'WEAPON CLASH!', '#E8B84B');
+        IB.vfx.spawnStamp(cx, cy - 95, '鍔', 'WEAPON CLASH!', '#E8B84B');
         return;
       }
 
       // 2. Check P1 hitting P2 & P2 hitting P1
-      if (h1 && !p1.moveHasHit && !p1.moveWasBlocked) {
+      // Re-verify attacker state & currentMove before second resolution so a first-pass interrupt cannot crash on null move
+      if (h1 && p1.state === 'attack' && p1.currentMove && !p1.moveHasHit && !p1.moveWasBlocked) {
         this.checkHit(p1, p2, h1, p1.currentMove, inp2);
       }
-      if (h2 && !p2.moveHasHit && !p2.moveWasBlocked) {
+      if (h2 && p2.state === 'attack' && p2.currentMove && !p2.moveHasHit && !p2.moveWasBlocked) {
         this.checkHit(p2, p1, h2, p2.currentMove, inp1);
       }
     }
 
     checkHit(attacker, defender, hitbox, move, defInput) {
+      if (!move) return;
       if (defender.invulnFrames > 0 || defender.state === 'ko' || defender.state === 'knockdown') return;
       const hurt = defender.getHurtbox();
       if (!rectsOverlap(hitbox, hurt)) return;
@@ -483,13 +539,22 @@
           this.hitstop = 12;
           this.shake = 7;
           IB.sound.parry();
-          IB.vfx.spawnBlockSparks(impactX, impactY, true);
-          IB.vfx.spawnStamp(defender.x, defender.y - 140, '見切', 'MIKIRI PARRY!', '#E8B84B');
+          IB.vfx.spawnBlockSparks(impactX, impactY - 24, true);
+          IB.vfx.spawnStamp(defender.x, defender.y - 215, '見切', 'MIKIRI PARRY!', '#E8B84B');
         } else {
           const res = defender.takeBlock(move, attacker, impactX, impactY);
           this.hitstop = Math.max(4, Math.floor(move.hitstop * 0.7));
           this.shake = move.heavy ? 5 : 2.5;
-          if (res !== 'break') {
+          if (res === 'ko') {
+            IB.vfx.spawnBlockSparks(impactX, impactY, false);
+            if (this.mode !== 'training') {
+              this.triggerKO(impactX, impactY);
+            } else {
+              defender.hp = 1;
+              defender.state = 'block';
+              defender.blockstun = move.blockstun || 12;
+            }
+          } else if (res !== 'break') {
             IB.sound.block();
             IB.vfx.spawnBlockSparks(impactX, impactY, false);
           } else {
@@ -515,7 +580,7 @@
         this.shake = 4;
         IB.sound.block();
         IB.vfx.spawnBlockSparks(impactX, impactY, false);
-        IB.vfx.spawnStamp(defender.x, defender.y - 140, '剛', 'ARMOR!', '#C9963B');
+        IB.vfx.spawnStamp(defender.x, defender.y - 215, '剛', 'ARMOR!', '#C9963B');
         return;
       }
 
@@ -598,7 +663,7 @@
       this.shake = 18;
       IB.sound.ko();
       IB.vfx.spawnRing(ix, iy, 220, '#C82820', 10, 24);
-      IB.vfx.spawnStamp(ix, iy - 65, '決着', 'K.O.!', '#C82820');
+      IB.vfx.spawnStamp(ix, iy - 105, '決着', 'K.O.!', '#C82820');
     }
 
     checkRoundOutcome(p1, p2) {

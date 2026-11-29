@@ -56,6 +56,71 @@
         #191613;
     }
 
+    /* Hide utility chrome during active non-dojo matches for pure arcade framing */
+    .app.in-match {
+      padding: 4px;
+      gap: 0;
+      justify-content: center;
+    }
+
+    .app.in-match .topbar,
+    .app.in-match .bottombar {
+      display: none;
+    }
+
+    .app.in-match .canvas-frame {
+      max-width: calc((100vh - 10px) * 16 / 9);
+      max-height: calc((100vw - 10px) * 9 / 16);
+    }
+
+    /* Simplified Title Screen layout */
+    .title-panel {
+      max-width: 640px;
+      transition: max-width 0.16s ease;
+    }
+
+    .title-panel.controls-open {
+      max-width: 880px;
+    }
+
+    .play-hero {
+      width: 100%;
+      padding: 18px 20px;
+      font-size: 26px;
+      letter-spacing: 0.22em;
+      margin-bottom: 12px;
+    }
+
+    .play-hero small {
+      font-size: 11px;
+      letter-spacing: 0.12em;
+      margin-top: 2px;
+    }
+
+    .title-secondary-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+
+    .title-secondary-row .btn-wood {
+      font-size: 12px;
+      padding: 9px 6px;
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .controls-drawer {
+      display: none;
+      margin-top: 14px;
+      padding-top: 12px;
+      border-top: 2px dashed rgba(20, 18, 16, 0.35);
+    }
+
+    .controls-drawer.open {
+      display: block;
+    }
+
     /* Top utility strip */
     .topbar {
       width: 100%;
@@ -569,6 +634,7 @@
 
     @media (max-width: 900px) {
       .cta-grid { grid-template-columns: 1fr 1fr; }
+      .title-secondary-row { grid-template-columns: 1fr 1fr; }
       .select-grid { grid-template-columns: 1fr 1fr; }
       .mechanics-strip { grid-template-columns: 1fr 1fr; }
       .controls-grid { grid-template-columns: 1fr; }
@@ -577,8 +643,8 @@
   </style>
 </head>
 <body>
-  <div class="app">
-    <!-- Top Utility Bar -->
+  <div id="appRoot" class="app">
+    <!-- Top Utility Bar (auto-hidden during active non-dojo matches) -->
     <header class="topbar">
       <div class="brand">
         <span class="hanko">墨</span>
@@ -586,7 +652,7 @@
       </div>
       <div class="toolbar">
         <button id="btnToggleCpu" class="tb-btn active" title="Switch Player 2 between CPU and Local Human">P2: CPU</button>
-        <button id="btnDiff" class="tb-btn" title="Cycle CPU difficulty">AI: MASTER</button>
+        <button id="btnDiff" class="tb-btn" title="Cycle CPU difficulty">AI: ROOKIE</button>
         <button id="btnHitbox" class="tb-btn" title="Toggle Hitbox/Hurtbox overlay (B)">HITBOX: OFF</button>
         <button id="btnBgm" class="tb-btn active" title="Toggle Taiko Rhythm">TAIKO: ON</button>
         <button id="btnMute" class="tb-btn" title="Mute All Audio (M)">SFX: ON</button>
@@ -601,7 +667,7 @@
 
         <!-- TITLE OVERLAY -->
         <section id="overlayTitle" class="overlay visible" aria-label="Title Screen">
-          <div class="scroll-panel">
+          <div id="titlePanel" class="scroll-panel title-panel">
             <div class="title-header">
               <div class="title-left">
                 <div class="title-seal"><span>墨</span><span>刃</span></div>
@@ -617,49 +683,56 @@
               </div>
             </div>
 
-            <div class="cta-grid">
-              <button id="btnQuickCpu" class="btn-wood primary">
-                <span>1P VS CPU · QUICK DUEL</span>
-                <small>[ENTER] INSTANT MATCH</small>
-              </button>
+            <button id="btnQuickCpu" class="btn-wood primary play-hero">
+              <span>PLAY</span>
+              <small>1P VS CPU (ROOKIE) · [ENTER] START DUEL</small>
+            </button>
+
+            <div class="title-secondary-row">
               <button id="btnQuick2p" class="btn-wood secondary">
-                <span>2P LOCAL VERSUS</span>
-                <small>SAME KEYBOARD DUEL</small>
+                <span>2P VERSUS</span>
+                <small>LOCAL DUEL</small>
               </button>
               <button id="btnOpenSelect" class="btn-wood">
-                <span>SELECT WARRIORS</span>
-                <small>4 FIGHTERS · 3 STAGES</small>
+                <span>WARRIORS</span>
+                <small>ROSTER &amp; STAGES</small>
               </button>
               <button id="btnTraining" class="btn-wood">
                 <span>DOJO</span>
-                <small>TRAINING + HITBOXES</small>
+                <small>TRAINING</small>
+              </button>
+              <button id="btnToggleControls" class="btn-wood" aria-expanded="false">
+                <span>CONTROLS ▾</span>
+                <small>KEYS &amp; MOVES</small>
               </button>
             </div>
 
-            <div class="controls-grid">
-              <div class="ctrl-box">
-                <h3><span>PLAYER 1 (LEFT)</span><span style="color:var(--vermilion)">WASD + FGHR</span></h3>
-                <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>A</kbd><kbd>D</kbd> / <kbd>S</kbd> / <kbd>W</kbd></span></div>
-                <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>F</kbd> / <kbd>G</kbd></span></div>
-                <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>H</kbd> (or hold Back)</span></div>
-                <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>R</kbd> / <kbd>Fwd+R</kbd> / <kbd>W+R</kbd></span></div>
-                <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>F+G</kbd> / <kbd>S+R</kbd></span></div>
+            <div id="titleControlsDrawer" class="controls-drawer">
+              <div class="controls-grid">
+                <div class="ctrl-box">
+                  <h3><span>PLAYER 1 (LEFT)</span><span style="color:var(--vermilion)">WASD + FGHR</span></h3>
+                  <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>A</kbd><kbd>D</kbd> / <kbd>S</kbd> / <kbd>W</kbd></span></div>
+                  <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>F</kbd> / <kbd>G</kbd></span></div>
+                  <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>H</kbd> (or hold Back)</span></div>
+                  <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>R</kbd> / <kbd>Fwd+R</kbd> / <kbd>W+R</kbd></span></div>
+                  <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>F+G</kbd> / <kbd>S+R</kbd></span></div>
+                </div>
+                <div class="ctrl-box">
+                  <h3><span>PLAYER 2 (RIGHT / CPU)</span><span style="color:var(--indigo)">ARROWS + JKLI</span></h3>
+                  <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>←</kbd><kbd>→</kbd> / <kbd>↓</kbd> / <kbd>↑</kbd></span></div>
+                  <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>J</kbd> / <kbd>K</kbd> (or Num 1/2)</span></div>
+                  <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>L</kbd> (or hold Back)</span></div>
+                  <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>I</kbd> / <kbd>Fwd+I</kbd> / <kbd>↑+I</kbd></span></div>
+                  <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>J+K</kbd> / <kbd>↓+I</kbd></span></div>
+                </div>
               </div>
-              <div class="ctrl-box">
-                <h3><span>PLAYER 2 (RIGHT / CPU)</span><span style="color:var(--indigo)">ARROWS + JKLI</span></h3>
-                <div class="ctrl-row"><span>Move / Crouch / Jump</span><span><kbd>←</kbd><kbd>→</kbd> / <kbd>↓</kbd> / <kbd>↑</kbd></span></div>
-                <div class="ctrl-row"><span>Light / Heavy Slash</span><span><kbd>J</kbd> / <kbd>K</kbd> (or Num 1/2)</span></div>
-                <div class="ctrl-row"><span>Block / Mikiri Parry</span><span><kbd>L</kbd> (or hold Back)</span></div>
-                <div class="ctrl-row"><span>Special (Neutral / Fwd / Up)</span><span><kbd>I</kbd> / <kbd>Fwd+I</kbd> / <kbd>↑+I</kbd></span></div>
-                <div class="ctrl-row"><span>Throw / Super Art (100%)</span><span><kbd>J+K</kbd> / <kbd>↓+I</kbd></span></div>
-              </div>
-            </div>
 
-            <div class="mechanics-strip">
-              <div class="mech-pill"><strong>CHAIN COMBOS</strong>F → F → G → Special cancels cleanly on hit!</div>
-              <div class="mech-pill"><strong>見切 MIKIRI PARRY</strong>Tap Block right before impact for +20 Spirit &amp; counter!</div>
-              <div class="mech-pill"><strong>鍔 WEAPON CLASH</strong>Simultaneous slashes spark a steel recoil reset!</div>
-              <div class="mech-pill"><strong>DASH &amp; GUARD BREAK</strong>Double-tap ←/→ to dash. Break guards to stun!</div>
+              <div class="mechanics-strip">
+                <div class="mech-pill"><strong>CHAIN COMBOS</strong>F → F → G → Special cancels cleanly on hit!</div>
+                <div class="mech-pill"><strong>見切 MIKIRI PARRY</strong>Tap Block right before impact for +20 Spirit &amp; counter!</div>
+                <div class="mech-pill"><strong>鍔 WEAPON CLASH</strong>Simultaneous slashes spark a steel recoil reset!</div>
+                <div class="mech-pill"><strong>DASH &amp; GUARD BREAK</strong>Double-tap ←/→ to dash. Break guards to stun!</div>
+              </div>
             </div>
           </div>
         </section>
@@ -762,6 +835,12 @@
         matchOver: document.getElementById('overlayMatchOver'),
       };
 
+      const appRoot = document.getElementById('appRoot');
+      const titlePanel = document.getElementById('titlePanel');
+      const titleControlsDrawer = document.getElementById('titleControlsDrawer');
+      const btnToggleControls = document.getElementById('btnToggleControls');
+      const btnQuickCpu = document.getElementById('btnQuickCpu');
+
       const btnToggleCpu = document.getElementById('btnToggleCpu');
       const btnDiff = document.getElementById('btnDiff');
       const btnHitbox = document.getElementById('btnHitbox');
@@ -769,7 +848,8 @@
       const btnMute = document.getElementById('btnMute');
 
       const diffs = ['rookie', 'master', 'demon'];
-      let diffIdx = 1;
+      let diffIdx = 0; // Default Rookie so first-time players/judges have an approachable opening duel
+      IB.cpu.setDifficulty(diffs[diffIdx]);
       let selectMode = 'cpu';
       let selectSlot = 0; // 0 = P1, 1 = P2
       let selP1 = 0;
@@ -782,16 +862,25 @@
         }
       }
 
+      function syncChrome(g) {
+        const hideChrome = g.screen === 'playing' && g.mode !== 'training';
+        appRoot.classList.toggle('in-match', hideChrome);
+      }
+
       function syncTopbar(g) {
         btnToggleCpu.textContent = g.p2IsCpu ? 'P2: CPU' : 'P2: HUMAN';
         btnToggleCpu.classList.toggle('active', g.p2IsCpu);
-        btnDiff.textContent = 'AI: ' + IB.cpu.difficulty.toUpperCase();
+        const diffLabel = IB.cpu.difficulty.toUpperCase();
+        btnDiff.textContent = 'AI: ' + diffLabel;
+        const heroSub = btnQuickCpu.querySelector('small');
+        if (heroSub) heroSub.textContent = `1P VS CPU (${diffLabel}) · [ENTER] START DUEL`;
         btnHitbox.textContent = 'HITBOX: ' + (g.showHitboxes ? 'ON' : 'OFF');
         btnHitbox.classList.toggle('active', g.showHitboxes);
         btnBgm.textContent = 'TAIKO: ' + (IB.sound.bgmEnabled ? 'ON' : 'OFF');
         btnBgm.classList.toggle('active', IB.sound.bgmEnabled);
         btnMute.textContent = IB.sound.muted ? 'SFX: MUTED' : 'SFX: ON';
         btnMute.classList.toggle('active', !IB.sound.muted);
+        syncChrome(g);
       }
 
       const game = new IB.GameEngine(canvas, {
@@ -898,12 +987,22 @@
         game.screen = 'select';
         showOverlay('select');
         syncSelectUI();
+        syncChrome(game);
       });
 
       document.getElementById('btnTraining').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
         game.startMatch('training', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      btnToggleControls.addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiClick();
+        const isOpen = titleControlsDrawer.classList.toggle('open');
+        titlePanel.classList.toggle('controls-open', isOpen);
+        btnToggleControls.setAttribute('aria-expanded', String(isOpen));
+        btnToggleControls.querySelector('span').textContent = isOpen ? 'CONTROLS ▴' : 'CONTROLS ▾';
       });
 
       // Wire Select Overlay Buttons
