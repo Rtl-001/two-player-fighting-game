@@ -103,6 +103,9 @@
       const W = IB.CONFIG.STAGE_W;
       const gy = IB.CONFIG.GROUND_Y;
 
+      // Harbor weather is frame-driven in Renderer: layered rain, water ripples and wet-stone reflections.
+      if (type === 'rain') return;
+
       if (type === 'maple') {
         // Layered autumn maple leaves + drifting golden dust motes
         const maplePalette = ['#C82820', '#A82018', '#D95B26', '#E08A2E', '#8F1914'];

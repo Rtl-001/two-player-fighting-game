@@ -45,6 +45,7 @@
     if (stage.id === 'bamboo') return '#E5F7E3';
     if (stage.id === 'volcano') return '#FFA06B';
     if (stage.id === 'snowfield') return '#C8EEFF';
+    if (stage.id === 'harbor') return '#B4F1E8';
     return '#FFD992';
   }
 
@@ -94,7 +95,8 @@
       const H = IB.CONFIG.STAGE_H;
       const p1 = game.fighters[0];
       const p2 = game.fighters[1];
-      const stage = game.stage;
+      // Title-only scenery: a drawing choice, never a change to the selected gameplay stage.
+      const stage = game.screen === 'title' ? IB.STAGES[4] : game.stage;
 
       // Update dynamic fighting camera
       const midX = (p1.x + p2.x) * 0.5;
@@ -302,12 +304,17 @@
     }
 
     // =========================================================================
-    //  ATMOSPHERIC MULTI-LAYER STAGES (3 STAGES, ZERO EMPTY SKY)
+    //  ATMOSPHERIC MULTI-LAYER STAGES
     // =========================================================================
     drawStage(ctx, stage, frame, camOffset) {
       const W = IB.CONFIG.STAGE_W;
       const H = IB.CONFIG.STAGE_H;
       const gy = IB.CONFIG.GROUND_Y;
+
+      if (stage.id === 'harbor') {
+        this.drawHarborStage(ctx, stage, frame, camOffset);
+        return;
+      }
 
       // 1. Multi-stop atmospheric woodblock sky gradient
       const sky = ctx.createLinearGradient(0, -40, 0, gy);
@@ -604,6 +611,471 @@
       ctx.fillStyle = '#E8B84B';
       ctx.fillRect(IB.CONFIG.STAGE_LEFT - 18, gy - 14, 8, 3);
       ctx.fillRect(IB.CONFIG.STAGE_RIGHT + 10, gy - 14, 8, 3);
+    }
+
+    // Lanternwake: petrol-teal rain, amber shoji, kitamaebune sails and broken light on wet stone.
+    // The same far / middle / landmark / arena / foreground stack as the other stages;
+    // all motion here is frame-derived and purely visual (no gameplay RNG or mutable world state).
+    drawHarborStage(ctx, stage, frame, camOffset) {
+      const W = IB.CONFIG.STAGE_W;
+      const H = IB.CONFIG.STAGE_H;
+      const gy = IB.CONFIG.GROUND_Y;
+      ctx.save();
+
+      // 1. Deep bokashi storm sky, with an open turquoise rainbreak over the harbor mouth.
+      const sky = ctx.createLinearGradient(0, -60, 0, gy);
+      sky.addColorStop(0, '#061D2C');
+      sky.addColorStop(0.34, stage.skyTop);
+      sky.addColorStop(0.72, '#245964');
+      sky.addColorStop(1, stage.skyBottom);
+      ctx.fillStyle = sky;
+      ctx.fillRect(-140, -140, W + 280, H + 280);
+      const rainbreak = ctx.createRadialGradient(786, 306, 24, 786, 306, 480);
+      rainbreak.addColorStop(0, 'rgba(151,217,201,0.30)');
+      rainbreak.addColorStop(1, 'rgba(65,124,128,0)');
+      ctx.fillStyle = rainbreak;
+      ctx.fillRect(-140, -40, W + 280, gy);
+
+      // Long, low woodblock storm-cloud banks; deliberately no familiar centered sun disk.
+      ctx.save();
+      ctx.translate(-camOffset * 0.12, 0);
+      for (let i = 0; i < 6; i++) {
+        const x = ((i * 283 + frame * (0.08 + i * 0.008)) % 1780) - 260;
+        const y = 94 + (i % 3) * 59;
+        ctx.fillStyle = i % 2 ? 'rgba(6,29,44,0.48)' : 'rgba(15,54,65,0.58)';
+        ctx.beginPath();
+        ctx.moveTo(x - 80, y + 23);
+        ctx.bezierCurveTo(x - 20, y + 4, x + 60, y + 21, x + 108, y + 4);
+        ctx.bezierCurveTo(x + 156, y - 16, x + 208, y + 16, x + 278, y + 9);
+        ctx.lineTo(x + 358, y + 32);
+        ctx.lineTo(x - 80, y + 36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(125,182,178,0.12)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 2. Distant headlands and a small harbor beacon (parallax 0.18).
+      ctx.save();
+      ctx.translate(-camOffset * 0.18, 0);
+      ctx.fillStyle = stage.mountainFar;
+      ctx.beginPath();
+      ctx.moveTo(-160, 441);
+      ctx.bezierCurveTo(48, 285, 205, 372, 338, 385);
+      ctx.bezierCurveTo(432, 372, 475, 402, 560, 431);
+      ctx.bezierCurveTo(749, 455, 869, 398, 1028, 392);
+      ctx.bezierCurveTo(1150, 325, 1270, 350, 1440, 407);
+      ctx.lineTo(1440, 504);
+      ctx.lineTo(-160, 504);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#386B70';
+      ctx.fillRect(899, 351, 10, 48);
+      ctx.fillStyle = '#F4CF8D';
+      ctx.fillRect(899, 347, 10, 7);
+      ctx.fillStyle = '#173E4A';
+      ctx.beginPath();
+      ctx.moveTo(894, 347);
+      ctx.lineTo(904, 337);
+      ctx.lineTo(914, 347);
+      ctx.closePath();
+      ctx.fill();
+      const beacon = ctx.createRadialGradient(904, 350, 1, 904, 350, 53);
+      beacon.addColorStop(0, 'rgba(248,216,152,0.38)');
+      beacon.addColorStop(1, 'rgba(248,216,152,0)');
+      ctx.fillStyle = beacon;
+      ctx.fillRect(846, 294, 116, 112);
+      ctx.restore();
+
+      // 3. Tidal water: horizontal carved wave marks and irregular lantern-light ladders.
+      const water = ctx.createLinearGradient(0, 421, 0, gy);
+      water.addColorStop(0, '#377078');
+      water.addColorStop(0.45, '#184955');
+      water.addColorStop(1, '#0C303D');
+      ctx.fillStyle = water;
+      ctx.fillRect(-140, 424, W + 280, gy - 420);
+      ctx.save();
+      ctx.translate(-camOffset * 0.25, 0);
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 84; i++) {
+        const y = 434 + ((i * 29) % 162);
+        const x = ((i * 179 + Math.sin(frame * 0.019 + i) * 12) % 1520) - 100;
+        ctx.strokeStyle = i % 4 ? 'rgba(146,210,203,0.13)' : 'rgba(172,229,214,0.29)';
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.quadraticCurveTo(x + 17, y - 2, x + 38 + (i % 5) * 9, y);
+        ctx.stroke();
+      }
+      for (const lx of [292, 406, 958, 1104]) {
+        for (let j = 0; j < 17; j++) {
+          const y = 457 + j * 8;
+          const width = 5 + j * 1.2 + Math.sin(j * 1.9 + frame * 0.035) * 4;
+          ctx.fillStyle = `rgba(245,191,105,${0.24 - j * 0.01})`;
+          ctx.fillRect(lx - width + Math.sin(j + frame * 0.025) * 8, y, width * 2, 1.5);
+        }
+      }
+      ctx.restore();
+
+      // 4. Harbor town silhouettes: staggered tiled roofs and warm, hand-carved shoji (0.34).
+      ctx.save();
+      ctx.translate(-camOffset * 0.34, 0);
+      const houses = [
+        [-78, 362, 163, 112], [70, 337, 128, 141], [180, 377, 166, 109],
+        [302, 354, 140, 131], [1016, 358, 156, 130], [1150, 325, 148, 158],
+        [1282, 366, 176, 122],
+      ];
+      for (let i = 0; i < houses.length; i++) {
+        const [x, y, w, h] = houses[i];
+        ctx.fillStyle = i % 2 ? '#143642' : stage.mountainMid;
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#0A2633';
+        ctx.strokeStyle = '#4C7C7C';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(x - 17, y + 5);
+        ctx.quadraticCurveTo(x + w * 0.18, y - 10, x + w * 0.48, y - 43);
+        ctx.quadraticCurveTo(x + w * 0.83, y - 6, x + w + 20, y + 4);
+        ctx.lineTo(x + w + 10, y + 15);
+        ctx.lineTo(x - 12, y + 15);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(116,164,159,0.23)';
+        for (let t = 0; t < 7; t++) {
+          ctx.beginPath();
+          ctx.moveTo(x + w * 0.48, y - 38);
+          ctx.lineTo(x + t * w / 6, y + 9);
+          ctx.stroke();
+        }
+        for (let q = 0; q < 3; q++) {
+          const wx = x + 17 + q * (w - 26) / 3;
+          ctx.fillStyle = q === i % 3 ? '#E1AF69' : '#8F8061';
+          ctx.fillRect(wx, y + 33, 23, 29);
+          ctx.fillStyle = '#16333B';
+          ctx.fillRect(wx + 10, y + 33, 2, 29);
+          ctx.fillRect(wx, y + 45, 23, 2);
+        }
+        ctx.fillStyle = '#0B2935';
+        ctx.fillRect(x - 6, y + h - 17, w + 12, 8);
+      }
+      // Low arched footbridge across the distant town inlet.
+      ctx.strokeStyle = '#12333F';
+      ctx.lineWidth = 9;
+      ctx.beginPath();
+      ctx.moveTo(338, 480);
+      ctx.quadraticCurveTo(511, 409, 651, 478);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#9C9970';
+      ctx.beginPath();
+      ctx.moveTo(338, 463);
+      ctx.quadraticCurveTo(511, 392, 651, 461);
+      ctx.stroke();
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10;
+        const y = (1 - t) * (1 - t) * 463 + 2 * t * (1 - t) * 392 + t * t * 461;
+        ctx.fillStyle = '#163A43';
+        ctx.fillRect(338 + t * 313 - 2, y - 3, 4, 22);
+      }
+      ctx.restore();
+
+      // 5. A moored kitamaebune: asymmetric cream sail is the stage's unmistakable landmark (0.48).
+      ctx.save();
+      ctx.translate(-camOffset * 0.48, Math.sin(frame * 0.021) * 2.2);
+      const mastX = 822;
+      ctx.strokeStyle = '#0A2834';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(mastX, 501);
+      ctx.lineTo(mastX, 222);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#71918A';
+      ctx.beginPath();
+      ctx.moveTo(mastX, 237);
+      ctx.lineTo(705, 491);
+      ctx.moveTo(mastX, 240);
+      ctx.lineTo(968, 493);
+      ctx.stroke();
+      const sail = ctx.createLinearGradient(734, 0, 906, 0);
+      sail.addColorStop(0, '#6E9C97');
+      sail.addColorStop(0.5, '#B6CEC0');
+      sail.addColorStop(1, '#668E89');
+      ctx.fillStyle = sail;
+      ctx.strokeStyle = '#163D47';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(808, 250);
+      ctx.quadraticCurveTo(793, 339, 716, 435);
+      ctx.quadraticCurveTo(818, 454, 933, 426);
+      ctx.quadraticCurveTo(869, 341, 838, 251);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(26,70,76,0.33)';
+      ctx.lineWidth = 1.3;
+      for (let i = 0; i < 7; i++) {
+        const y = 274 + i * 23;
+        const t = (y - 250) / 185;
+        ctx.beginPath();
+        ctx.moveTo(808 - t * 86, y);
+        ctx.quadraticCurveTo(820, y + 15 * t, 838 + t * 88, y - t * 4);
+        ctx.stroke();
+      }
+      // Indigo ship-owner crest, not a reused shrine emblem.
+      ctx.strokeStyle = '#315D63';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(822, 359, 23, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(803, 359);
+      ctx.lineTo(822, 346);
+      ctx.lineTo(841, 359);
+      ctx.moveTo(803, 367);
+      ctx.lineTo(822, 354);
+      ctx.lineTo(841, 367);
+      ctx.stroke();
+      ctx.fillStyle = '#092734';
+      ctx.beginPath();
+      ctx.moveTo(687, 484);
+      ctx.quadraticCurveTo(824, 510, 979, 479);
+      ctx.lineTo(932, 520);
+      ctx.quadraticCurveTo(810, 540, 724, 518);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#A78C5F';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(699, 487);
+      ctx.quadraticCurveTo(830, 512, 966, 484);
+      ctx.stroke();
+      ctx.restore();
+
+      // 6. Side wharf architecture & lantern strings frame an open center for the fighters (0.62).
+      ctx.save();
+      ctx.translate(-camOffset * 0.62, 0);
+      for (const side of [0, 1]) {
+        ctx.save();
+        ctx.translate(side ? W : 0, 0);
+        ctx.scale(side ? -1 : 1, 1);
+        ctx.fillStyle = '#0B2834';
+        ctx.strokeStyle = '#071D29';
+        ctx.lineWidth = 4;
+        ctx.fillRect(-100, 251, 250, 318);
+        ctx.strokeRect(-100, 251, 250, 318);
+        ctx.fillStyle = '#123B45';
+        ctx.beginPath();
+        ctx.moveTo(-130, 226);
+        ctx.lineTo(30, 180);
+        ctx.quadraticCurveTo(125, 245, 205, 242);
+        ctx.lineTo(184, 269);
+        ctx.lineTo(-130, 259);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#5B8B86';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(-100, 223);
+        ctx.lineTo(30, 185);
+        ctx.quadraticCurveTo(126, 249, 199, 246);
+        ctx.stroke();
+        ctx.fillStyle = '#BA8B52';
+        ctx.fillRect(0, 323, 104, 116);
+        ctx.fillStyle = '#E8BE7B';
+        ctx.fillRect(8, 332, 87, 98);
+        ctx.fillStyle = '#234047';
+        for (let x = 6; x < 105; x += 23) ctx.fillRect(x, 325, 5, 114);
+        for (let y = 326; y < 440; y += 27) ctx.fillRect(0, y, 104, 4);
+        ctx.fillStyle = '#0A2633';
+        ctx.fillRect(-20, 451, 184, 22);
+        ctx.fillRect(119, 263, 16, 311);
+        ctx.fillStyle = '#3C6767';
+        ctx.fillRect(121, 270, 3, 295);
+        ctx.restore();
+      }
+      // Sagging cable, offset heights, warm pools of light instead of a single central disc.
+      ctx.strokeStyle = '#0A2633';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(122, 243);
+      ctx.quadraticCurveTo(292, 334, 456, 288);
+      ctx.moveTo(988, 260);
+      ctx.quadraticCurveTo(1094, 315, 1178, 246);
+      ctx.stroke();
+      for (const [x, y, scale] of [[177, 278, 0.9], [286, 304, 1.0], [400, 301, 0.8], [1033, 286, 0.8], [1125, 286, 0.9]]) {
+        this.drawHarborLantern(ctx, x, y, scale, frame);
+      }
+      // Harbor name board in the left eave, clear of the combat center and HUD.
+      ctx.fillStyle = '#102C36';
+      ctx.fillRect(157, 359, 35, 115);
+      ctx.strokeStyle = '#AB9462';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(160, 362, 29, 109);
+      ctx.fillStyle = '#E8D5A4';
+      ctx.font = 'bold 20px serif';
+      ctx.textAlign = 'center';
+      for (let i = 0; i < 4; i++) ctx.fillText('雨夜港町'[i], 175, 384 + i * 25);
+      ctx.restore();
+
+      // 7. Low sea-fog veil, distant rain, and the quay's dark coping stones.
+      const mist = ctx.createLinearGradient(0, 477, 0, gy);
+      mist.addColorStop(0, 'rgba(102,171,165,0)');
+      mist.addColorStop(0.65, 'rgba(102,171,165,0.20)');
+      mist.addColorStop(1, 'rgba(22,65,74,0)');
+      ctx.fillStyle = mist;
+      ctx.fillRect(-140, 477, W + 280, gy - 477);
+      this.drawHarborRain(ctx, frame, false);
+      ctx.fillStyle = '#102F39';
+      ctx.fillRect(-140, gy - 34, W + 280, 34);
+      ctx.fillStyle = '#477572';
+      ctx.fillRect(-140, gy - 34, W + 280, 5);
+      ctx.strokeStyle = '#071E2A';
+      ctx.lineWidth = 2;
+      for (let x = -110; x < W + 140; x += 78) ctx.strokeRect(x, gy - 28, 77, 27);
+
+      // 8. Wet slate arena: perspective seams, amber pools, teal puddles and expanding rain rings.
+      const floor = ctx.createLinearGradient(0, gy, 0, H + 40);
+      floor.addColorStop(0, stage.groundTop);
+      floor.addColorStop(0.52, '#193D45');
+      floor.addColorStop(1, stage.groundBottom);
+      ctx.fillStyle = floor;
+      ctx.fillRect(-140, gy, W + 280, H - gy + 140);
+      ctx.strokeStyle = 'rgba(137,192,182,0.20)';
+      ctx.lineWidth = 1.5;
+      for (let x = -160; x <= W + 160; x += 110) {
+        ctx.beginPath();
+        ctx.moveTo(x, gy + 2);
+        ctx.lineTo(x + (x - 640) * 0.48, H + 40);
+        ctx.stroke();
+      }
+      for (const y of [gy + 21, gy + 58, gy + 111]) {
+        ctx.fillStyle = '#0D2B36';
+        ctx.fillRect(-140, y, W + 280, 2);
+      }
+      for (const lx of [177, 286, 1033, 1125]) {
+        const light = ctx.createRadialGradient(lx, gy + 4, 2, lx, gy + 4, 155);
+        light.addColorStop(0, 'rgba(240,185,100,0.24)');
+        light.addColorStop(1, 'rgba(240,185,100,0)');
+        ctx.fillStyle = light;
+        ctx.fillRect(lx - 160, gy, 320, H - gy + 70);
+        ctx.fillStyle = 'rgba(236,190,112,0.22)';
+        for (let j = 0; j < 8; j++) {
+          const width = 13 + j * 3 + Math.sin(j * 3 + frame * 0.024) * 6;
+          ctx.fillRect(lx - width, gy + 8 + j * 11, width * 2, 1.4);
+        }
+      }
+      for (let i = 0; i < 24; i++) {
+        const x = 40 + (i * 167) % 1200;
+        const y = gy + 13 + (i * 23) % 104;
+        const age = ((frame + i * 13) % 72) / 72;
+        ctx.strokeStyle = `rgba(164,219,205,${(1 - age) * 0.28})`;
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.ellipse(x, y, 3 + age * 22, 1 + age * 4.2, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#8EBEB0';
+      ctx.fillRect(-140, gy, W + 280, 2);
+      ctx.restore();
+    }
+
+    drawHarborLantern(ctx, x, y, scale, frame) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(Math.sin(frame * 0.026 + x * 0.01) * 0.045);
+      ctx.scale(scale, scale);
+      const halo = ctx.createRadialGradient(0, 32, 4, 0, 32, 88);
+      halo.addColorStop(0, 'rgba(249,197,111,0.38)');
+      halo.addColorStop(0.45, 'rgba(233,161,70,0.12)');
+      halo.addColorStop(1, 'rgba(233,161,70,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(-90, -60, 180, 180);
+      ctx.strokeStyle = '#082532';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(0, 12);
+      ctx.stroke();
+      const paper = ctx.createLinearGradient(-19, 0, 19, 0);
+      paper.addColorStop(0, '#B76A36');
+      paper.addColorStop(0.40, '#F7CE88');
+      paper.addColorStop(0.66, '#FFE4A8');
+      paper.addColorStop(1, '#BF7940');
+      ctx.fillStyle = paper;
+      ctx.beginPath();
+      ctx.ellipse(0, 34, 19, 25, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(112,63,34,0.48)';
+      ctx.lineWidth = 1;
+      for (const ry of [17, 24, 32, 40, 48, 53]) {
+        ctx.beginPath();
+        ctx.ellipse(0, ry, 17 - Math.abs(34 - ry) * 0.20, 2, 0, 0, Math.PI);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#15333B';
+      ctx.fillRect(-10, 8, 20, 5);
+      ctx.fillRect(-10, 56, 20, 5);
+      ctx.fillStyle = '#815133';
+      ctx.fillRect(-1, 61, 2, 13);
+      ctx.restore();
+    }
+
+    drawHarborRain(ctx, frame, foreground) {
+      ctx.save();
+      ctx.lineCap = 'round';
+      const count = foreground ? 48 : 112;
+      for (let i = 0; i < count; i++) {
+        const depth = foreground ? 1.1 + (i % 3) * 0.24 : 0.48 + (i % 5) * 0.12;
+        const t = frame * (foreground ? 15 : 11) * depth;
+        const x = (((i * 137.37 - t * 0.31) % 1580) + 1580) % 1580 - 150;
+        const y = ((i * 73.71 + t) % 860) - 100;
+        ctx.strokeStyle = `rgba(179,224,215,${foreground ? 0.16 : 0.12})`;
+        ctx.lineWidth = foreground ? 1.3 : 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x - 7 * depth, y + 23 * depth);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    drawHarborForeground(ctx, frame, camOffset) {
+      const W = IB.CONFIG.STAGE_W;
+      const gy = IB.CONFIG.GROUND_Y;
+      ctx.save();
+      ctx.translate(-camOffset * 1.24, 0);
+      // Rain-slick mooring bollards and coiled rope at the extreme corners, away from fighters.
+      for (const x of [-5, W + 5]) {
+        ctx.fillStyle = '#061E2A';
+        ctx.fillRect(x - 19, gy + 39, 38, 92);
+        ctx.fillRect(x - 27, gy + 34, 54, 14);
+        ctx.fillStyle = '#547D76';
+        ctx.fillRect(x - 24, gy + 34, 48, 3);
+        ctx.strokeStyle = '#9A926D';
+        ctx.lineWidth = 3;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.ellipse(x, gy + 60 + i * 7, 24, 6, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+      // A short rigging line under the HUD, echoing the distant ship without obscuring the center.
+      ctx.strokeStyle = '#092630';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-90, 137);
+      ctx.quadraticCurveTo(36, 196, 163, 155);
+      ctx.moveTo(W - 132, 149);
+      ctx.quadraticCurveTo(W - 16, 195, W + 90, 135);
+      ctx.stroke();
+      ctx.restore();
+      this.drawHarborRain(ctx, frame, true);
     }
 
     // Traditional Japanese kumogata woodblock cloud banks + distant cranes
@@ -977,6 +1449,11 @@
       const H = IB.CONFIG.STAGE_H;
       const gy = IB.CONFIG.GROUND_Y;
       const sway = Math.sin(frame * 0.025) * 6;
+
+      if (stage.id === 'harbor') {
+        this.drawHarborForeground(ctx, frame, camOffset);
+        return;
+      }
 
       ctx.save();
       ctx.translate(-camOffset * 1.24, 0);

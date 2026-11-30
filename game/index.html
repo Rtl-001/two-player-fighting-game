@@ -709,6 +709,19 @@
       font-weight: 700;
     }
 
+    /* Five stage choices share one row with the existing five modes at 1280x720. */
+    .select-options .opt-group {
+      gap: 4px;
+      font-size: 10px;
+    }
+
+    .select-options .tb-btn {
+      padding: 4px 6px;
+      font-size: 10px;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+
     /* Ladder Victory / 制覇 Clear Modal */
     .ladder-clear-panel {
       max-width: 760px;
@@ -1245,7 +1258,7 @@
                 </div>
               </div>
               <div class="title-badge">
-                8 WARRIORS · 4 STAGES<br />
+                8 WARRIORS · 5 STAGES<br />
                 5 MODES · 24 TRIALS<br />
                 100% OFFLINE · 60 FPS
               </div>
@@ -1340,6 +1353,7 @@
                 <button class="tb-btn stage-btn" data-stage="1">BAMBOO MOON</button>
                 <button class="tb-btn stage-btn" data-stage="2">ASH SHRINE</button>
                 <button class="tb-btn stage-btn" data-stage="3">SNOWFIELD</button>
+                <button class="tb-btn stage-btn" data-stage="4">RAIN HARBOR</button>
               </div>
               <div class="opt-group">
                 <span>MODE:</span>

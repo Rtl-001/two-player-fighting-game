@@ -1396,5 +1396,18 @@
       groundBottom: '#161E27',
       particleType: 'blizzard',
     },
+    {
+      id: 'harbor',
+      name: 'Lanternwake Rain Harbor',
+      kanji: '雨夜港町',
+      skyTop: '#092C38',
+      skyBottom: '#417C80',
+      sunColor: '#F6CB7D',
+      mountainFar: '#28545E',
+      mountainMid: '#163F48',
+      groundTop: '#244C50',
+      groundBottom: '#0B232D',
+      particleType: 'rain',
+    },
   ];
 })(window);
