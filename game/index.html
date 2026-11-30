@@ -92,26 +92,57 @@
       max-width: 880px;
     }
 
-    .play-hero {
-      width: 100%;
-      padding: 14px 20px;
-      font-size: 26px;
-      letter-spacing: 0.24em;
+    .title-hero-row {
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 10px;
       margin-bottom: 10px;
+    }
+
+    .btn-wood.play-hero {
+      width: 100%;
+      padding: 13px 16px;
+      font-size: 24px;
+      letter-spacing: 0.22em;
+      margin-bottom: 0;
       background: linear-gradient(180deg, #D93428 0%, #B8211A 100%);
+      color: var(--washi);
       position: relative;
       box-shadow: 4px 4px 0 var(--ink), inset 0 1px 0 rgba(255, 232, 180, 0.42);
     }
 
-    .play-hero:hover {
+    .btn-wood.play-hero:hover {
       background: linear-gradient(180deg, #E53D30 0%, #A61C15 100%);
     }
 
-    .play-hero small {
-      font-size: 11px;
-      letter-spacing: 0.12em;
+    .btn-wood.play-hero small {
+      font-size: 10.5px;
+      letter-spacing: 0.1em;
       margin-top: 2px;
       color: #FFF2D2;
+    }
+
+    .btn-wood.ladder-hero {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 21px;
+      letter-spacing: 0.18em;
+      background: linear-gradient(180deg, #27221E 0%, #141210 100%);
+      color: #FFE084;
+      border-color: var(--ink);
+      box-shadow: 4px 4px 0 var(--ink), inset 0 0 0 2px rgba(232, 184, 75, 0.58);
+    }
+
+    .btn-wood.ladder-hero:hover {
+      background: linear-gradient(180deg, #3A3028 0%, #1D1814 100%);
+      color: #FFF3C6;
+    }
+
+    .btn-wood.ladder-hero small {
+      font-size: 10px;
+      letter-spacing: 0.08em;
+      margin-top: 2px;
+      color: #F2E9D8;
     }
 
     .title-secondary-row {
@@ -468,84 +499,164 @@
       margin-bottom: 1px;
     }
 
-    /* Fighter & Stage Select */
+    /* Fighter & Stage Select (Showcase Roster) */
+    #overlaySelect {
+      padding: 14px 18px;
+      background: rgba(16, 14, 12, 0.72);
+    }
+
+    .select-panel {
+      max-width: 1210px;
+      padding: 14px 18px;
+      background: linear-gradient(180deg, #F6EFE0 0%, #EDE1CA 100%);
+    }
+
     .select-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 10px;
-      margin: 10px 0 14px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 9px;
+      margin: 9px 0 11px;
     }
 
     .fighter-card {
-      background: var(--washi-dark);
+      background: #EFE4CE;
       border: 3px solid var(--ink);
-      padding: 10px;
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 7px 7px 8px;
       cursor: pointer;
       position: relative;
-      transition: transform 0.08s;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.08s, box-shadow 0.08s;
     }
 
     .fighter-card:hover {
       transform: translateY(-2px);
+      box-shadow: 5px 6px 0 var(--ink);
     }
 
     .fighter-card.sel-p1 {
       outline: 3px solid var(--vermilion);
       outline-offset: 2px;
+      background: #F9F2E4;
     }
 
     .fighter-card.sel-p2 {
-      box-shadow: inset 0 0 0 3px var(--indigo);
+      box-shadow: inset 0 0 0 3px var(--indigo), 4px 4px 0 var(--ink);
+    }
+
+    .fc-portrait-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      margin-bottom: 8px;
+      overflow: hidden;
+      background: #E5D6B8;
+    }
+
+    .fc-portrait {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .fc-weapon-pill {
+      position: absolute;
+      left: 5px;
+      bottom: 5px;
+      background: rgba(20, 18, 16, 0.88);
+      color: #FFE39C;
+      font-family: var(--mono);
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 2px 5px;
+      letter-spacing: 0.04em;
+      border: 1px solid rgba(232, 184, 75, 0.55);
     }
 
     .fc-head {
       display: flex;
       align-items: center;
-      gap: 8px;
-      margin-bottom: 6px;
+      gap: 7px;
+      margin-bottom: 5px;
     }
 
     .fc-kanji {
-      width: 34px;
-      height: 34px;
+      width: 31px;
+      height: 31px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: var(--washi);
-      font-size: 20px;
+      font-size: 18px;
       font-weight: 900;
       border: 2px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
       flex-shrink: 0;
     }
 
     .fc-name {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 900;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.07em;
+      line-height: 1.05;
     }
 
     .fc-arch {
       font-family: var(--mono);
-      font-size: 9.5px;
-      font-weight: 700;
+      font-size: 8.8px;
+      font-weight: 800;
       color: var(--vermilion);
+      letter-spacing: 0.03em;
     }
 
     .fc-bio {
       font-family: var(--mono);
-      font-size: 10px;
-      line-height: 1.35;
+      font-size: 9.2px;
+      line-height: 1.3;
       margin-bottom: 6px;
       color: var(--ink-soft);
-      min-height: 40px;
+      min-height: 35px;
     }
 
     .fc-stats {
       font-family: var(--mono);
       font-size: 10px;
+      font-weight: 800;
       display: flex;
       flex-direction: column;
-      gap: 2px;
+      gap: 4px;
+      margin-top: auto;
+      padding-top: 6px;
+      border-top: 1.5px dashed rgba(20, 18, 16, 0.25);
+    }
+
+    .fc-stat-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .fc-stat-label {
+      width: 26px;
+      color: var(--ink-soft);
+    }
+
+    .fc-stat-segs {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 3px;
+      flex: 1;
+    }
+
+    .fc-seg {
+      height: 7px;
+      background: rgba(20, 18, 16, 0.14);
+      border: 1px solid rgba(20, 18, 16, 0.55);
+    }
+
+    .fc-seg.filled {
+      background: var(--vermilion);
     }
 
     .fc-tags {
@@ -554,15 +665,17 @@
       right: 6px;
       display: flex;
       gap: 4px;
+      z-index: 2;
     }
 
     .pick-tag {
       font-family: var(--mono);
       font-size: 10px;
       font-weight: 900;
-      padding: 2px 5px;
+      padding: 2px 6px;
       color: var(--washi);
       border: 1.5px solid var(--ink);
+      box-shadow: 1.5px 1.5px 0 var(--ink);
     }
 
     .pick-tag.p1 { background: var(--vermilion); }
@@ -575,7 +688,7 @@
       gap: 10px;
       flex-wrap: wrap;
       border-top: 2px solid var(--ink);
-      padding-top: 12px;
+      padding-top: 10px;
     }
 
     .opt-group {
@@ -585,6 +698,201 @@
       font-family: var(--mono);
       font-size: 11px;
       font-weight: 700;
+    }
+
+    /* Ladder Victory / 制覇 Clear Modal */
+    .ladder-clear-panel {
+      max-width: 760px;
+      text-align: center;
+      background: linear-gradient(180deg, #F8F1E1 0%, #EDE0C7 100%);
+      border: 4px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--ink), inset 0 0 0 3px rgba(201, 150, 59, 0.45);
+    }
+
+    .seiha-header {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 18px;
+      padding-bottom: 12px;
+      margin-bottom: 14px;
+      border-bottom: 3px solid var(--ink);
+      text-align: left;
+    }
+
+    .seiha-seal {
+      width: 74px;
+      height: 74px;
+      background: linear-gradient(180deg, #D93024 0%, #9E1B14 100%);
+      color: #FFF4D6;
+      border: 3px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink), inset 0 0 0 2px #E8B84B;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      flex-shrink: 0;
+    }
+
+    .seiha-kicker {
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.2em;
+      color: var(--vermilion);
+    }
+
+    .seiha-title {
+      font-size: 26px;
+      letter-spacing: 0.1em;
+      line-height: 1.12;
+      color: var(--ink);
+    }
+
+    .seiha-champ-sub {
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    .seiha-body {
+      display: grid;
+      grid-template-columns: 180px 1fr;
+      gap: 14px;
+      align-items: stretch;
+      margin-bottom: 14px;
+    }
+
+    .seiha-champ-canvas {
+      width: 180px;
+      height: 146px;
+      display: block;
+      border: 3px solid var(--ink);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .seiha-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .seiha-stat {
+      background: var(--ink);
+      color: var(--washi);
+      border: 2px solid var(--ink);
+      padding: 7px 6px;
+      text-align: center;
+    }
+
+    .seiha-stat .lbl {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      color: #D5C7AD;
+      letter-spacing: 0.08em;
+      display: block;
+    }
+
+    .seiha-stat .val {
+      font-family: var(--mono);
+      font-size: 16px;
+      font-weight: 900;
+      color: var(--gold-bright);
+    }
+
+    .seiha-stages {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .seiha-stage-chip {
+      background: var(--washi-dark);
+      border: 2px solid var(--ink);
+      padding: 5px 4px;
+      font-family: var(--mono);
+      font-size: 9.5px;
+      text-align: center;
+    }
+
+    .seiha-stage-chip .st-k {
+      display: inline-block;
+      background: var(--vermilion);
+      color: var(--washi);
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 13px;
+      width: 22px;
+      height: 22px;
+      line-height: 22px;
+      border: 1.5px solid var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .seiha-stage-chip .st-name {
+      font-weight: 900;
+      color: var(--ink);
+      display: block;
+    }
+
+    .seiha-stage-chip .st-meta {
+      font-size: 8.5px;
+      color: var(--ink-soft);
+      display: block;
+    }
+
+    .seiha-epilogue {
+      background: var(--ink);
+      color: #FFF6E4;
+      border-left: 5px solid var(--vermilion);
+      border-right: 2px solid var(--gold);
+      padding: 8px 14px;
+      margin-bottom: 13px;
+      text-align: left;
+      line-height: 1.38;
+    }
+
+    .seiha-epilogue .epi-en {
+      font-family: var(--serif);
+      font-style: italic;
+      font-weight: 700;
+      font-size: 13.5px;
+      color: #FFF7E8;
+      display: block;
+    }
+
+    .seiha-epilogue .epi-jp {
+      font-family: var(--serif);
+      font-size: 11px;
+      color: var(--gold-bright);
+      letter-spacing: 0.08em;
+      display: block;
+      margin-top: 2px;
+    }
+
+    .ladder-next-box {
+      background: var(--ink);
+      color: var(--washi);
+      border-left: 5px solid var(--gold-bright);
+      padding: 8px 12px;
+      margin: -6px 0 14px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      text-align: left;
+      display: none;
+    }
+
+    .ladder-next-box.visible {
+      display: block;
+    }
+
+    .ladder-next-box strong {
+      color: var(--gold-bright);
     }
 
     /* Match Over & Pause modal */
@@ -694,16 +1002,22 @@
                 </div>
               </div>
               <div class="title-badge">
-                4 WARRIORS · 3 STAGES<br />
+                5 WARRIORS · 4 STAGES<br />
                 1P VS CPU &amp; 2P LOCAL<br />
                 100% OFFLINE · 60 FPS
               </div>
             </div>
 
-            <button id="btnQuickCpu" class="btn-wood primary play-hero">
-              <span>PLAY</span>
-              <small>1P VS CPU (ROOKIE) · [ENTER] START DUEL</small>
-            </button>
+            <div class="title-hero-row">
+              <button id="btnQuickCpu" class="btn-wood primary play-hero">
+                <span>PLAY</span>
+                <small>1P VS CPU (ROOKIE) · [ENTER] START</small>
+              </button>
+              <button id="btnLadder" class="btn-wood ladder-hero">
+                <span>LADDER</span>
+                <small>5-STAGE ARCADE · 制覇</small>
+              </button>
+            </div>
 
             <div class="title-secondary-row">
               <button id="btnQuick2p" class="btn-wood secondary">
@@ -756,12 +1070,12 @@
 
         <!-- FIGHTER & STAGE SELECT OVERLAY -->
         <section id="overlaySelect" class="overlay" aria-label="Character Select">
-          <div class="scroll-panel">
-            <div class="title-header" style="margin-bottom:10px;padding-bottom:8px;">
+          <div class="scroll-panel select-panel">
+            <div class="title-header" style="margin-bottom:8px;padding-bottom:8px;">
               <div>
-                <h2 style="font-size:24px;letter-spacing:0.1em;">WARRIOR &amp; STAGE SELECT</h2>
+                <h2 style="font-size:24px;letter-spacing:0.12em;">WARRIORS · 武者名簿</h2>
                 <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
-                  CLICK TO PICK <span id="selectTurnLabel">PLAYER 1</span> (OR TOGGLE P1 / P2 SLOT BELOW)
+                  5 DISTINCT WEAPON MASTERS · PICK <span id="selectTurnLabel">PLAYER 1</span>
                 </div>
               </div>
               <div class="opt-group">
@@ -778,17 +1092,19 @@
                 <button class="tb-btn stage-btn active" data-stage="0">TORII BRIDGE</button>
                 <button class="tb-btn stage-btn" data-stage="1">BAMBOO MOON</button>
                 <button class="tb-btn stage-btn" data-stage="2">ASH SHRINE</button>
+                <button class="tb-btn stage-btn" data-stage="3">SNOWFIELD</button>
               </div>
               <div class="opt-group">
                 <span>MODE:</span>
                 <button id="btnSelCpu" class="tb-btn active">1P VS CPU</button>
+                <button id="btnSelLadder" class="tb-btn">LADDER 5</button>
                 <button id="btnSel2p" class="tb-btn">2P LOCAL</button>
                 <button id="btnSelTrain" class="tb-btn">DOJO</button>
               </div>
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:10px;">
-              <button id="btnSelectBack" class="tb-btn" style="padding:8px 16px;">BACK</button>
-              <button id="btnStartSelected" class="tb-btn active" style="padding:8px 24px;font-size:13px;">BEGIN DUEL!</button>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:9px;">
+              <button id="btnSelectBack" class="tb-btn" style="padding:7px 16px;">BACK</button>
+              <button id="btnStartSelected" class="tb-btn active" style="padding:7px 24px;font-size:13px;">BEGIN DUEL!</button>
             </div>
           </div>
         </section>
@@ -798,7 +1114,7 @@
           <div class="scroll-panel modal-narrow">
             <div class="victory-kanji">休</div>
             <h2 class="victory-title">DUEL PAUSED</h2>
-            <p class="victory-sub">Tip: Double-tap Left/Right to Dash · Tap Block right before hit to Mikiri Parry!</p>
+            <p id="pauseSub" class="victory-sub">Tip: Double-tap Left/Right to Dash · Tap Block right before hit to Mikiri Parry!</p>
             <div class="modal-actions" style="margin-bottom:12px;">
               <button id="btnResume" class="btn-wood primary"><span>RESUME</span><small>[ESC]</small></button>
               <button id="btnRestartRound" class="btn-wood"><span>REMATCH</span><small>RESET SCORE</small></button>
@@ -814,10 +1130,58 @@
             <div id="winSeal" class="victory-kanji">勝</div>
             <h2 id="winHeadline" class="victory-title">KAZE WINS!</h2>
             <p id="winSub" class="victory-sub">FINAL SCORE: 2 – 0</p>
+            <div id="ladderNextBox" class="ladder-next-box"></div>
             <div class="modal-actions">
               <button id="btnRematch" class="btn-wood primary"><span>REMATCH</span><small>[ENTER] PLAY AGAIN</small></button>
               <button id="btnOverSelect" class="btn-wood secondary"><span>WARRIORS</span><small>NEW MATCHUP</small></button>
               <button id="btnOverTitle" class="btn-wood"><span>TITLE</span><small>MAIN MENU</small></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ARCADE LADDER CLEAR / 制覇 VICTORY OVERLAY -->
+        <section id="overlayLadderClear" class="overlay" aria-label="Ladder Conquered">
+          <div class="scroll-panel ladder-clear-panel">
+            <div class="seiha-header">
+              <div class="seiha-seal">制覇</div>
+              <div>
+                <div class="seiha-kicker">ARCADE LADDER 5/5 CONQUERED · 天下無双</div>
+                <h2 id="seihaHeadline" class="seiha-title">KAZE — INKBLADE CHAMPION</h2>
+                <div id="seihaSub" class="seiha-champ-sub">ALL FIVE TRIALS VANQUISHED FROM ROOKIE TO DEMON</div>
+              </div>
+            </div>
+
+            <div class="seiha-body">
+              <canvas id="seihaChampCanvas" class="seiha-champ-canvas" width="220" height="178"></canvas>
+              <div style="display:flex;flex-direction:column;justify-content:space-between;">
+                <div class="seiha-stats-grid">
+                  <div class="seiha-stat">
+                    <span class="lbl">CLEAR TIME</span>
+                    <span id="seihaTime" class="val">00:00</span>
+                  </div>
+                  <div class="seiha-stat">
+                    <span class="lbl">ROUNDS</span>
+                    <span id="seihaRounds" class="val">10 – 0</span>
+                  </div>
+                  <div class="seiha-stat">
+                    <span class="lbl">RETRIES</span>
+                    <span id="seihaRetries" class="val">0</span>
+                  </div>
+                  <div class="seiha-stat">
+                    <span class="lbl">RANK</span>
+                    <span id="seihaRank" class="val">極 S</span>
+                  </div>
+                </div>
+                <div id="seihaStages" class="seiha-stages"></div>
+              </div>
+            </div>
+
+            <div id="seihaEpilogue" class="seiha-epilogue"></div>
+
+            <div class="modal-actions">
+              <button id="btnLadderReplay" class="btn-wood primary"><span>NEW LADDER</span><small>[ENTER] STAGE 1/5</small></button>
+              <button id="btnLadderWarriors" class="btn-wood secondary"><span>WARRIORS</span><small>PICK CHAMPION</small></button>
+              <button id="btnLadderTitle" class="btn-wood"><span>TITLE</span><small>MAIN MENU</small></button>
             </div>
           </div>
         </section>
@@ -839,6 +1203,7 @@
   <script src="src/ai.js"></script>
   <script src="src/renderer.js"></script>
   <script src="src/game.js"></script>
+  <script src="src/ladder.js"></script>
   <script>
     (function () {
       'use strict';
@@ -850,6 +1215,7 @@
         select: document.getElementById('overlaySelect'),
         paused: document.getElementById('overlayPause'),
         matchOver: document.getElementById('overlayMatchOver'),
+        ladderClear: document.getElementById('overlayLadderClear'),
       };
 
       const appRoot = document.getElementById('appRoot');
@@ -864,14 +1230,20 @@
       const btnBgm = document.getElementById('btnBgm');
       const btnMute = document.getElementById('btnMute');
 
+      const btnRematch = document.getElementById('btnRematch');
+      const btnOverSelect = document.getElementById('btnOverSelect');
+      const btnOverTitle = document.getElementById('btnOverTitle');
+      const ladderNextBox = document.getElementById('ladderNextBox');
+
       const diffs = ['rookie', 'master', 'demon'];
       let diffIdx = 0; // Default Rookie so first-time players/judges have an approachable opening duel
       IB.cpu.setDifficulty(diffs[diffIdx]);
-      let selectMode = 'cpu';
+      let selectMode = 'cpu'; // 'cpu' | 'ladder' | 'versus' | 'training'
       let selectSlot = 0; // 0 = P1, 1 = P2
       let selP1 = 0;
       let selP2 = 1;
       let selStage = 0;
+      let lastLadderOutcome = null;
 
       function showOverlay(name) {
         for (const k of Object.keys(overlays)) {
@@ -890,7 +1262,7 @@
         const diffLabel = IB.cpu.difficulty.toUpperCase();
         btnDiff.textContent = 'AI: ' + diffLabel;
         const heroSub = btnQuickCpu.querySelector('small');
-        if (heroSub) heroSub.textContent = `1P VS CPU (${diffLabel}) · [ENTER] START DUEL`;
+        if (heroSub) heroSub.textContent = `1P VS CPU (${diffs[diffIdx].toUpperCase()}) · [ENTER] START`;
         btnHitbox.textContent = 'HITBOX: ' + (g.showHitboxes ? 'ON' : 'OFF');
         btnHitbox.classList.toggle('active', g.showHitboxes);
         btnBgm.textContent = 'TAIKO: ' + (IB.sound.bgmEnabled ? 'ON' : 'OFF');
@@ -900,17 +1272,122 @@
         syncChrome(g);
       }
 
+      function renderLadderClearOverlay(summary) {
+        const champ = IB.FIGHTERS[summary.playerIdx] || IB.FIGHTERS[0];
+        document.getElementById('seihaHeadline').textContent = `${champ.name} · ${champ.kanji} — INKBLADE CHAMPION`;
+        document.getElementById('seihaSub').textContent = `ALL 5 TRIALS CONQUERED (${champ.archetype})`;
+        document.getElementById('seihaTime').textContent = IB.LadderController.formatElapsed(summary.elapsedMs);
+        document.getElementById('seihaRounds').textContent = `${summary.totalRoundsWon} – ${summary.totalRoundsLost}`;
+        document.getElementById('seihaRetries').textContent = String(summary.retries);
+        document.getElementById('seihaRank').textContent = summary.rank;
+
+        const champCanvas = document.getElementById('seihaChampCanvas');
+        if (champCanvas && game.renderer && game.renderer.renderRosterCard) {
+          game.renderer.renderRosterCard(champCanvas, summary.playerIdx);
+        }
+
+        const stagesEl = document.getElementById('seihaStages');
+        stagesEl.innerHTML = '';
+        summary.stageResults.forEach((st) => {
+          const opp = IB.FIGHTERS[st.opponentIdx] || IB.FIGHTERS[0];
+          const chip = document.createElement('div');
+          chip.className = 'seiha-stage-chip';
+          chip.innerHTML = `
+            <span class="st-k">${opp.kanji}</span>
+            <span class="st-name">${st.stageNum}/5 ${opp.name}</span>
+            <span class="st-meta">${st.difficulty.toUpperCase()} · ${st.p1Wins}-${st.p2Wins}</span>
+          `;
+          stagesEl.appendChild(chip);
+        });
+
+        const epiEl = document.getElementById('seihaEpilogue');
+        if (epiEl) {
+          epiEl.innerHTML = `
+            <span class="epi-en">“${summary.epilogue || 'Five challengers vanquished.'}”</span>
+            <span class="epi-jp">— ${champ.name} (${champ.kanji}) · ${summary.epilogueJp || '五関制覇'}</span>
+          `;
+        }
+      }
+
+      let ladder = null;
+
+      function abortLadderIfActive() {
+        if (ladder && ladder.active) {
+          ladder.abort();
+          lastLadderOutcome = null;
+          IB.cpu.setDifficulty(diffs[diffIdx]);
+        }
+      }
+
       const game = new IB.GameEngine(canvas, {
         onScreenChange(screen, g) {
           if (screen === 'playing') {
             showOverlay(null);
+          } else if (screen === 'paused') {
+            const pauseSub = document.getElementById('pauseSub');
+            const restartBtn = document.getElementById('btnRestartRound');
+            if (ladder && ladder.active) {
+              const cur = ladder.getCurrentEntry();
+              const opp = cur ? IB.FIGHTERS[cur.opponentIdx] : null;
+              pauseSub.textContent = cur
+                ? `ARCADE LADDER ${cur.stageNum}/5 · VS ${opp ? opp.name : 'CPU'} (${cur.difficulty.toUpperCase()})`
+                : 'ARCADE LADDER IN PROGRESS';
+              restartBtn.querySelector('span').textContent = 'RETRY STAGE';
+              restartBtn.querySelector('small').textContent = 'RESET BOUT';
+            } else {
+              pauseSub.textContent = 'Tip: Double-tap Left/Right to Dash · Tap Block right before hit to Mikiri Parry!';
+              restartBtn.querySelector('span').textContent = 'REMATCH';
+              restartBtn.querySelector('small').textContent = 'RESET SCORE';
+            }
+            showOverlay('paused');
           } else if (screen === 'matchOver') {
-            const w = g.fighters[g.winnerIdx];
-            const tag = g.winnerIdx === 0 ? 'PLAYER 1' : g.p2IsCpu ? 'CPU' : 'PLAYER 2';
-            document.getElementById('winSeal').textContent = w ? w.data.kanji : '勝';
-            document.getElementById('winHeadline').textContent = `${w ? w.data.name : ''} WINS!`;
-            document.getElementById('winSub').textContent = `${tag} VICTORY  ·  FINAL SCORE ${g.wins[0]} – ${g.wins[1]}`;
-            showOverlay('matchOver');
+            if (ladder && ladder.active) {
+              const outcome = ladder.handleMatchOver(g);
+              lastLadderOutcome = outcome;
+              if (outcome && outcome.type === 'ladderClear') {
+                renderLadderClearOverlay(outcome);
+                showOverlay('ladderClear');
+              } else if (outcome && outcome.type === 'stageWin') {
+                const opp = IB.FIGHTERS[outcome.entry.opponentIdx];
+                const nextOpp = IB.FIGHTERS[outcome.nextEntry.opponentIdx];
+                const nextStage = IB.STAGES[outcome.nextEntry.stageIdx];
+                document.getElementById('winSeal').textContent = '勝';
+                document.getElementById('winHeadline').textContent = `STAGE ${outcome.entry.stageNum}/5 CLEARED!`;
+                document.getElementById('winSub').textContent = `DEFEATED ${opp.name} (${outcome.entry.difficulty.toUpperCase()})  ·  SCORE ${outcome.p1Wins} – ${outcome.p2Wins}`;
+                ladderNextBox.innerHTML = `<strong>NEXT STAGE ${outcome.nextEntry.stageNum}/5 · ${outcome.nextEntry.title}:</strong> ${nextOpp.name} (${nextOpp.kanji}) · ${nextStage.name.toUpperCase()} · AI: <strong>${outcome.nextEntry.difficulty.toUpperCase()}</strong>`;
+                ladderNextBox.classList.add('visible');
+                btnRematch.querySelector('span').textContent = `NEXT STAGE`;
+                btnRematch.querySelector('small').textContent = `[ENTER] STAGE ${outcome.nextEntry.stageNum}/5`;
+                btnOverSelect.querySelector('span').textContent = 'RETRY STAGE';
+                btnOverSelect.querySelector('small').textContent = `REPLAY ${outcome.entry.stageNum}/5`;
+                showOverlay('matchOver');
+              } else if (outcome && outcome.type === 'stageLoss') {
+                const opp = IB.FIGHTERS[outcome.entry.opponentIdx];
+                document.getElementById('winSeal').textContent = '敗';
+                document.getElementById('winHeadline').textContent = `DEFEATED · STAGE ${outcome.entry.stageNum}/5`;
+                document.getElementById('winSub').textContent = `${opp.name} (${outcome.entry.difficulty.toUpperCase()}) PREVAILED  ·  SCORE ${outcome.p1Wins} – ${outcome.p2Wins}`;
+                ladderNextBox.innerHTML = `<strong>HOLD YOUR GROUND:</strong> Retry Stage ${outcome.entry.stageNum}/5 immediately or restart from Stage 1/5.`;
+                ladderNextBox.classList.add('visible');
+                btnRematch.querySelector('span').textContent = 'RETRY STAGE';
+                btnRematch.querySelector('small').textContent = `[ENTER] STAGE ${outcome.entry.stageNum}/5`;
+                btnOverSelect.querySelector('span').textContent = 'RESTART';
+                btnOverSelect.querySelector('small').textContent = 'FROM STAGE 1/5';
+                showOverlay('matchOver');
+              }
+            } else {
+              lastLadderOutcome = null;
+              ladderNextBox.classList.remove('visible');
+              const w = g.fighters[g.winnerIdx];
+              const tag = g.winnerIdx === 0 ? 'PLAYER 1' : g.p2IsCpu ? 'CPU' : 'PLAYER 2';
+              document.getElementById('winSeal').textContent = w ? w.data.kanji : '勝';
+              document.getElementById('winHeadline').textContent = `${w ? w.data.name : ''} WINS!`;
+              document.getElementById('winSub').textContent = `${tag} VICTORY  ·  FINAL SCORE ${g.wins[0]} – ${g.wins[1]}`;
+              btnRematch.querySelector('span').textContent = 'REMATCH';
+              btnRematch.querySelector('small').textContent = '[ENTER] PLAY AGAIN';
+              btnOverSelect.querySelector('span').textContent = 'WARRIORS';
+              btnOverSelect.querySelector('small').textContent = 'NEW MATCHUP';
+              showOverlay('matchOver');
+            }
           } else {
             showOverlay(screen);
           }
@@ -921,22 +1398,46 @@
         },
       });
 
-      // Expose clean inspection handle for verification
-      window.__INKBLADE__ = game;
+      ladder = new IB.LadderController(game);
 
-      // Render fighter cards in select overlay
+      // Expose clean inspection handles for verification
+      window.__INKBLADE__ = game;
+      window.__INKBLADE_LADDER__ = ladder;
+
+      const WEAPON_LABELS = {
+        kaze: 'KATANA · 紅蓮斬',
+        tetsu: 'KANABO · 鬼神砕',
+        hotaru: 'DUAL KUNAI · 影分身',
+        suzaku: 'NAGINATA · 朱雀燎',
+        yuki: 'FROST NAGINATA · 白銀絶',
+      };
+
+      function statBarHtml(label, val, color) {
+        let segs = '';
+        for (let i = 0; i < 5; i++) {
+          segs += `<span class="fc-seg${i < val ? ' filled' : ''}"${i < val && color ? ` style="background:${color}"` : ''}></span>`;
+        }
+        return `<div class="fc-stat-row"><span class="fc-stat-label">${label}</span><div class="fc-stat-segs">${segs}</div></div>`;
+      }
+
+      // Render fighter cards in select overlay with live cel-shaded weapon previews
       function renderFighterCards() {
         const container = document.getElementById('fighterCards');
         container.innerHTML = '';
         IB.FIGHTERS.forEach((f, idx) => {
           const card = document.createElement('div');
-          card.className = 'fighter-card' + (idx === selP1 ? ' sel-p1' : '') + (idx === selP2 ? ' sel-p2' : '');
-          const bars = (n) => '■'.repeat(n) + '□'.repeat(5 - n);
+          const showP2 = selectMode !== 'ladder' && idx === selP2;
+          card.className = 'fighter-card' + (idx === selP1 ? ' sel-p1' : '') + (showP2 ? ' sel-p2' : '');
           const tags =
             (idx === selP1 ? '<span class="pick-tag p1">P1</span>' : '') +
-            (idx === selP2 ? '<span class="pick-tag p2">' + (selectMode === 'cpu' ? 'CPU' : 'P2') + '</span>' : '');
+            (showP2 ? '<span class="pick-tag p2">' + (selectMode === 'cpu' ? 'CPU' : 'P2') + '</span>' : '');
+          const weaponLabel = WEAPON_LABELS[f.id] || f.weapon.toUpperCase();
           card.innerHTML = `
             <div class="fc-tags">${tags}</div>
+            <div class="fc-portrait-wrap">
+              <canvas class="fc-portrait" width="240" height="180"></canvas>
+              <span class="fc-weapon-pill">${weaponLabel}</span>
+            </div>
             <div class="fc-head">
               <div class="fc-kanji" style="background:${f.palette.primary}">${f.kanji}</div>
               <div>
@@ -946,15 +1447,22 @@
             </div>
             <div class="fc-bio">${f.bio}</div>
             <div class="fc-stats">
-              <div>PWR ${bars(f.stats.power)}</div>
-              <div>SPD ${bars(f.stats.speed)}</div>
-              <div>RCH ${bars(f.stats.reach)}</div>
+              ${statBarHtml('PWR', f.stats.power, f.palette.primary)}
+              ${statBarHtml('SPD', f.stats.speed, f.palette.primary)}
+              ${statBarHtml('RCH', f.stats.reach, f.palette.primary)}
             </div>
           `;
+          const portraitCanvas = card.querySelector('.fc-portrait');
+          if (portraitCanvas && game.renderer && game.renderer.renderRosterCard) {
+            game.renderer.renderRosterCard(portraitCanvas, idx);
+          }
           card.addEventListener('click', () => {
             IB.sound.init();
             IB.sound.uiClick();
-            if (selectSlot === 0) {
+            if (selectMode === 'ladder') {
+              selP1 = idx;
+              selectSlot = 0;
+            } else if (selectSlot === 0) {
               selP1 = idx;
               selectSlot = 1;
             } else {
@@ -968,13 +1476,27 @@
       }
 
       function syncSelectUI() {
+        const isLadder = selectMode === 'ladder';
+        if (isLadder) selectSlot = 0;
         document.getElementById('btnSlotP1').classList.toggle('active', selectSlot === 0);
-        document.getElementById('btnSlotP2').classList.toggle('active', selectSlot === 1);
-        document.getElementById('selectTurnLabel').textContent =
-          selectSlot === 0 ? 'PLAYER 1' : selectMode === 'cpu' ? 'CPU OPPONENT' : 'PLAYER 2';
+        document.getElementById('btnSlotP2').classList.toggle('active', !isLadder && selectSlot === 1);
+        document.getElementById('btnSlotP2').style.opacity = isLadder ? '0.45' : '1';
+        document.getElementById('selectTurnLabel').textContent = isLadder
+          ? 'PLAYER 1 (5-STAGE LADDER GAUNTLET)'
+          : selectSlot === 0
+          ? 'PLAYER 1'
+          : selectMode === 'cpu'
+          ? 'CPU OPPONENT'
+          : 'PLAYER 2';
         document.getElementById('btnSelCpu').classList.toggle('active', selectMode === 'cpu');
+        document.getElementById('btnSelLadder').classList.toggle('active', selectMode === 'ladder');
         document.getElementById('btnSel2p').classList.toggle('active', selectMode === 'versus');
         document.getElementById('btnSelTrain').classList.toggle('active', selectMode === 'training');
+        document.getElementById('btnStartSelected').textContent = isLadder
+          ? 'BEGIN LADDER (1/5)!'
+          : selectMode === 'training'
+          ? 'ENTER DOJO!'
+          : 'BEGIN DUEL!';
         document.querySelectorAll('.stage-btn').forEach((b) => {
           b.classList.toggle('active', Number(b.dataset.stage) === selStage);
         });
@@ -982,25 +1504,34 @@
         // Preview fighters & stage live behind overlay!
         game.stage = IB.STAGES[selStage];
         game.fighters[0] = new IB.Fighter(0, IB.FIGHTERS[selP1], 390, 1);
-        game.fighters[1] = new IB.Fighter(1, IB.FIGHTERS[selP2], 890, -1);
+        game.fighters[1] = new IB.Fighter(1, IB.FIGHTERS[isLadder ? (selP1 + 1) % IB.FIGHTERS.length : selP2], 890, -1);
       }
 
       // Wire Title Buttons
       document.getElementById('btnQuickCpu').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
+        abortLadderIfActive();
         game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      document.getElementById('btnLadder').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        ladder.start(selP1);
       });
 
       document.getElementById('btnQuick2p').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
+        abortLadderIfActive();
         game.startMatch('versus', selP1, selP2, selStage, diffs[diffIdx]);
       });
 
       document.getElementById('btnOpenSelect').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiClick();
+        abortLadderIfActive();
         game.screen = 'select';
         showOverlay('select');
         syncSelectUI();
@@ -1010,6 +1541,7 @@
       document.getElementById('btnTraining').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
+        abortLadderIfActive();
         game.startMatch('training', selP1, selP2, selStage, diffs[diffIdx]);
       });
 
@@ -1029,6 +1561,7 @@
         syncSelectUI();
       });
       document.getElementById('btnSlotP2').addEventListener('click', () => {
+        if (selectMode === 'ladder') return;
         selectSlot = 1;
         IB.sound.uiClick();
         syncSelectUI();
@@ -1046,6 +1579,12 @@
         IB.sound.uiClick();
         syncSelectUI();
       });
+      document.getElementById('btnSelLadder').addEventListener('click', () => {
+        selectMode = 'ladder';
+        selectSlot = 0;
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
       document.getElementById('btnSel2p').addEventListener('click', () => {
         selectMode = 'versus';
         IB.sound.uiClick();
@@ -1057,21 +1596,29 @@
         syncSelectUI();
       });
       document.getElementById('btnSelectBack').addEventListener('click', () => {
+        abortLadderIfActive();
         game.returnToMenu('title');
       });
       document.getElementById('btnStartSelected').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
-        game.startMatch(selectMode, selP1, selP2, selStage, diffs[diffIdx]);
+        if (selectMode === 'ladder') {
+          ladder.start(selP1);
+        } else {
+          abortLadderIfActive();
+          game.startMatch(selectMode, selP1, selP2, selStage, diffs[diffIdx]);
+        }
       });
 
       // Wire Topbar Buttons
       btnToggleCpu.addEventListener('click', () => {
+        if (ladder.active) return;
         IB.sound.init();
         game.toggleP2Cpu();
         syncTopbar(game);
       });
       btnDiff.addEventListener('click', () => {
+        if (ladder.active) return;
         IB.sound.init();
         diffIdx = (diffIdx + 1) % diffs.length;
         IB.cpu.setDifficulty(diffs[diffIdx]);
@@ -1104,37 +1651,94 @@
       document.getElementById('btnResume').addEventListener('click', () => game.resumeGame());
       document.getElementById('btnRestartRound').addEventListener('click', () => {
         IB.sound.uiConfirm();
-        game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+        if (ladder.active) {
+          ladder.retryStage();
+        } else {
+          game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+        }
       });
       document.getElementById('btnPauseSelect').addEventListener('click', () => {
+        abortLadderIfActive();
         game.returnToMenu('select');
         syncSelectUI();
       });
-      document.getElementById('btnPauseTitle').addEventListener('click', () => game.returnToMenu('title'));
+      document.getElementById('btnPauseTitle').addEventListener('click', () => {
+        abortLadderIfActive();
+        game.returnToMenu('title');
+      });
 
-      document.getElementById('btnRematch').addEventListener('click', () => {
+      btnRematch.addEventListener('click', () => {
         IB.sound.uiConfirm();
-        game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+        if (ladder.active && lastLadderOutcome) {
+          if (lastLadderOutcome.type === 'stageWin') {
+            ladder.nextStage();
+          } else if (lastLadderOutcome.type === 'stageLoss') {
+            ladder.retryStage();
+          }
+        } else {
+          game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+        }
       });
-      document.getElementById('btnOverSelect').addEventListener('click', () => {
+      btnOverSelect.addEventListener('click', () => {
+        IB.sound.uiConfirm();
+        if (ladder.active && lastLadderOutcome) {
+          if (lastLadderOutcome.type === 'stageWin') {
+            ladder.retryStage();
+          } else if (lastLadderOutcome.type === 'stageLoss') {
+            ladder.start(ladder.playerIdx);
+          }
+        } else {
+          game.returnToMenu('select');
+          syncSelectUI();
+        }
+      });
+      btnOverTitle.addEventListener('click', () => {
+        abortLadderIfActive();
+        game.returnToMenu('title');
+      });
+
+      // Wire Ladder Clear (制覇) Buttons
+      document.getElementById('btnLadderReplay').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        const championIdx = ladder.playerIdx;
+        ladder.start(championIdx);
+      });
+      document.getElementById('btnLadderWarriors').addEventListener('click', () => {
+        abortLadderIfActive();
+        selectMode = 'ladder';
         game.returnToMenu('select');
         syncSelectUI();
       });
-      document.getElementById('btnOverTitle').addEventListener('click', () => game.returnToMenu('title'));
+      document.getElementById('btnLadderTitle').addEventListener('click', () => {
+        abortLadderIfActive();
+        game.returnToMenu('title');
+      });
 
-      // Enter key quick-start on Title or Rematch on MatchOver
+      // Enter key quick-start on Title or Advance/Rematch on MatchOver / LadderClear
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Enter' && !e.repeat) {
           if (game.screen === 'title') {
             e.preventDefault();
             IB.sound.init();
             IB.sound.uiConfirm();
+            abortLadderIfActive();
             game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
           } else if (game.screen === 'matchOver') {
             e.preventDefault();
             IB.sound.init();
             IB.sound.uiConfirm();
-            game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+            if (ladder.active && lastLadderOutcome) {
+              if (lastLadderOutcome.type === 'ladderClear') {
+                ladder.start(ladder.playerIdx);
+              } else if (lastLadderOutcome.type === 'stageWin') {
+                ladder.nextStage();
+              } else if (lastLadderOutcome.type === 'stageLoss') {
+                ladder.retryStage();
+              }
+            } else {
+              game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
+            }
           }
         }
       });

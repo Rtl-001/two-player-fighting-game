@@ -44,6 +44,7 @@
     if (!stage) return '#FFE0A3';
     if (stage.id === 'bamboo') return '#E5F7E3';
     if (stage.id === 'volcano') return '#FFA06B';
+    if (stage.id === 'snowfield') return '#C8EEFF';
     return '#FFD992';
   }
 
@@ -55,6 +56,8 @@
       this.camX = IB.CONFIG.STAGE_W / 2;
       this.camY = IB.CONFIG.STAGE_H / 2;
       this.camZoom = 1.0;
+      this._lastDojoMove = null;
+      this._lastDojoFighterId = null;
     }
 
     ensurePaperPattern() {
@@ -190,6 +193,18 @@
       if (game.bannerTimer > 0 && game.bannerText) {
         this.drawCenterBanner(ctx, W, H, game.bannerText, game.bannerKanji, game.bannerSub, game.bannerTimer);
       }
+
+      // 13. Arcade Ladder Stage-Opening Opponent Taunt Strip (non-blocking, Round 1 intro only)
+      if (
+        game.screen === 'playing' &&
+        game.roundState === 'intro' &&
+        game.roundNum === 1 &&
+        game.ladderStatus &&
+        game.ladderStatus.active &&
+        game.ladderStatus.taunt
+      ) {
+        this.drawLadderTaunt(ctx, W, H, game);
+      }
     }
 
     // =========================================================================
@@ -286,6 +301,11 @@
         sky.addColorStop(0.35, stage.skyTop);
         sky.addColorStop(0.78, stage.skyBottom);
         sky.addColorStop(1, '#DCE5D7');
+      } else if (stage.id === 'snowfield') {
+        sky.addColorStop(0, '#7B9CC0');
+        sky.addColorStop(0.34, stage.skyTop);
+        sky.addColorStop(0.76, stage.skyBottom);
+        sky.addColorStop(1, '#F3F9FD');
       } else {
         sky.addColorStop(0, '#8C8886');
         sky.addColorStop(0.35, stage.skyTop);
@@ -303,6 +323,8 @@
           ? 'rgba(148, 62, 42, 0.22)'
           : stage.id === 'bamboo'
           ? 'rgba(34, 58, 46, 0.26)'
+          : stage.id === 'snowfield'
+          ? 'rgba(24, 52, 86, 0.30)'
           : 'rgba(36, 30, 32, 0.34)'
       );
       bokashi.addColorStop(1, 'rgba(0, 0, 0, 0)');
@@ -311,8 +333,10 @@
 
       // 2. Woodblock Sun / Moon disk with volumetric glow & light shafts
       const sunX = W * 0.5 - camOffset * 0.1;
-      const sunY = stage.id === 'bamboo' ? 172 : stage.id === 'volcano' ? 196 : 206;
-      const sunR = stage.id === 'torii' ? 132 : stage.id === 'bamboo' ? 104 : 102;
+      const sunY =
+        stage.id === 'bamboo' ? 172 : stage.id === 'snowfield' ? 176 : stage.id === 'volcano' ? 196 : 206;
+      const sunR =
+        stage.id === 'torii' ? 132 : stage.id === 'snowfield' ? 112 : stage.id === 'bamboo' ? 104 : 102;
 
       ctx.save();
       // Soft atmospheric corona glow
@@ -321,6 +345,8 @@
         0,
         stage.id === 'bamboo'
           ? 'rgba(255, 252, 236, 0.52)'
+          : stage.id === 'snowfield'
+          ? 'rgba(218, 242, 255, 0.58)'
           : stage.id === 'volcano'
           ? 'rgba(220, 86, 48, 0.38)'
           : 'rgba(224, 96, 56, 0.34)'
@@ -332,8 +358,9 @@
       ctx.fill();
 
       // Volumetric angled light shafts (adds rich depth across upper sky)
-      ctx.globalAlpha = stage.id === 'bamboo' ? 0.12 : 0.085;
-      ctx.fillStyle = stage.id === 'volcano' ? '#F3A876' : '#FFF8E2';
+      ctx.globalAlpha = stage.id === 'bamboo' || stage.id === 'snowfield' ? 0.12 : 0.085;
+      ctx.fillStyle =
+        stage.id === 'volcano' ? '#F3A876' : stage.id === 'snowfield' ? '#E4F5FF' : '#FFF8E2';
       for (let r = -2; r <= 2; r++) {
         const rx = sunX + r * 145;
         ctx.beginPath();
@@ -350,6 +377,10 @@
         diskGrad.addColorStop(0, '#FFFEF6');
         diskGrad.addColorStop(0.78, '#F6F0DC');
         diskGrad.addColorStop(1, '#E2DFC8');
+      } else if (stage.id === 'snowfield') {
+        diskGrad.addColorStop(0, '#FFFFFF');
+        diskGrad.addColorStop(0.75, '#ECF7FF');
+        diskGrad.addColorStop(1, '#CBE3F4');
       } else if (stage.id === 'volcano') {
         diskGrad.addColorStop(0, '#E05A38');
         diskGrad.addColorStop(0.72, stage.sunColor);
@@ -359,16 +390,16 @@
         diskGrad.addColorStop(0.75, stage.sunColor);
         diskGrad.addColorStop(1, '#981D16');
       }
-      ctx.globalAlpha = stage.id === 'bamboo' ? 0.96 : 0.9;
+      ctx.globalAlpha = stage.id === 'bamboo' || stage.id === 'snowfield' ? 0.96 : 0.9;
       ctx.fillStyle = diskGrad;
       ctx.beginPath();
       ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle moon crater ink-wash on Bamboo stage
-      if (stage.id === 'bamboo') {
+      // Subtle moon crater ink-wash on Bamboo & Snowfield stages
+      if (stage.id === 'bamboo' || stage.id === 'snowfield') {
         ctx.globalAlpha = 0.08;
-        ctx.fillStyle = '#6C7A68';
+        ctx.fillStyle = stage.id === 'snowfield' ? '#5A7B9C' : '#6C7A68';
         ctx.beginPath();
         ctx.arc(sunX - 24, sunY - 12, 26, 0, Math.PI * 2);
         ctx.arc(sunX + 28, sunY + 18, 22, 0, Math.PI * 2);
@@ -431,6 +462,8 @@
           ? 'rgba(210, 198, 186, 0.26)'
           : stage.id === 'bamboo'
           ? 'rgba(228, 238, 224, 0.34)'
+          : stage.id === 'snowfield'
+          ? 'rgba(232, 245, 255, 0.42)'
           : 'rgba(248, 234, 212, 0.32)'
       );
       ctx.fillStyle = midMist;
@@ -455,6 +488,12 @@
       ctx.lineTo(1480, gy);
       ctx.closePath();
       ctx.fill();
+      if (stage.id === 'snowfield') {
+        // Crisp snow blanket clinging to ridge crests
+        ctx.strokeStyle = 'rgba(242, 249, 255, 0.65)';
+        ctx.lineWidth = 4;
+        ctx.stroke();
+      }
       ctx.restore();
 
       // 7. Stage-specific landmark architecture (parallax 0.28)
@@ -464,6 +503,8 @@
         this.drawToriiLandmark(ctx, W * 0.5, gy, frame);
       } else if (stage.id === 'bamboo') {
         this.drawBambooLandmark(ctx, W, gy, frame);
+      } else if (stage.id === 'snowfield') {
+        this.drawSnowfieldLandmark(ctx, W, gy, frame);
       } else {
         this.drawVolcanoLandmark(ctx, W, gy, frame);
       }
@@ -478,6 +519,8 @@
           ? 'rgba(218, 198, 184, 0.34)'
           : stage.id === 'bamboo'
           ? 'rgba(232, 240, 226, 0.44)'
+          : stage.id === 'snowfield'
+          ? 'rgba(232, 246, 255, 0.52)'
           : 'rgba(248, 236, 214, 0.46)'
       );
       ctx.fillStyle = mist;
@@ -486,7 +529,7 @@
       // 9. Ambient drifting weather (maple leaves, moonlit rain & fireflies, snow flurries & volcanic embers)
       this.drawAmbient(ctx, stage);
 
-      // 10. Arena floor (bridge planks / courtyard stone / volcanic basalt)
+      // 10. Arena floor (bridge planks / courtyard stone / volcanic basalt / snowbound shrine stone)
       const floorGrad = ctx.createLinearGradient(0, gy, 0, H + 40);
       floorGrad.addColorStop(0, stage.groundTop);
       floorGrad.addColorStop(0.55, shadeHex(stage.groundTop, -0.28));
@@ -500,6 +543,8 @@
         0,
         stage.id === 'bamboo'
           ? 'rgba(235, 248, 228, 0.14)'
+          : stage.id === 'snowfield'
+          ? 'rgba(205, 238, 255, 0.22)'
           : stage.id === 'volcano'
           ? 'rgba(232, 112, 48, 0.16)'
           : 'rgba(242, 178, 96, 0.15)'
@@ -549,19 +594,26 @@
       const drift = frame * 0.14;
       const isVolcano = stage.id === 'volcano';
       const isBamboo = stage.id === 'bamboo';
+      const isSnowfield = stage.id === 'snowfield';
 
       const cloudFill = isVolcano
         ? 'rgba(72, 66, 64, 0.38)'
+        : isSnowfield
+        ? 'rgba(242, 250, 255, 0.64)'
         : isBamboo
         ? 'rgba(244, 249, 240, 0.52)'
         : 'rgba(255, 246, 230, 0.56)';
       const cloudShadow = isVolcano
         ? 'rgba(28, 24, 24, 0.32)'
+        : isSnowfield
+        ? 'rgba(78, 108, 138, 0.28)'
         : isBamboo
         ? 'rgba(84, 108, 92, 0.24)'
         : 'rgba(168, 118, 86, 0.24)';
       const cloudRim = isVolcano
         ? 'rgba(242, 162, 118, 0.24)'
+        : isSnowfield
+        ? 'rgba(255, 255, 255, 0.78)'
         : 'rgba(255, 252, 242, 0.65)';
 
       const banks = [
@@ -753,6 +805,76 @@
             }
           }
         }
+      } else if (stage.id === 'snowfield') {
+        // Frostbound Torii: Snow-draped Mountain Shrine Hall (Haiden) on right ridge + frozen lake shimmer + frosted cedars
+        const sx = 985;
+        const sy = 442;
+        // Shrine stone plinth
+        ctx.fillStyle = 'rgba(54, 70, 90, 0.62)';
+        ctx.fillRect(sx - 82, sy - 14, 164, 16);
+        // Wooden sanctuary walls
+        ctx.fillStyle = 'rgba(42, 56, 74, 0.68)';
+        ctx.fillRect(sx - 72, sy - 64, 144, 52);
+        // Sweeping snow-blanketed gabled irimoya roof
+        ctx.beginPath();
+        ctx.moveTo(sx - 114, sy - 58);
+        ctx.quadraticCurveTo(sx, sy - 114, sx + 114, sy - 58);
+        ctx.lineTo(sx + 94, sy - 46);
+        ctx.lineTo(sx - 94, sy - 46);
+        ctx.closePath();
+        ctx.fill();
+        // Thick cel-white snow blanket crowning roof eaves
+        ctx.fillStyle = 'rgba(244, 250, 255, 0.85)';
+        ctx.beginPath();
+        ctx.moveTo(sx - 112, sy - 60);
+        ctx.quadraticCurveTo(sx, sy - 116, sx + 112, sy - 60);
+        ctx.quadraticCurveTo(sx, sy - 92, sx - 112, sy - 60);
+        ctx.closePath();
+        ctx.fill();
+        // Warm golden shoji sanctuary windows glowing against winter twilight
+        ctx.fillStyle = 'rgba(255, 222, 140, 0.68)';
+        for (let wx = -46; wx <= 34; wx += 26) {
+          ctx.fillRect(sx + wx, sy - 44, 16, 24);
+        }
+
+        // Distant snow-covered mountain cedar forest along left & right valleys
+        const cedars = [
+          { x: 75, y: 460, w: 32, h: 120 },
+          { x: 140, y: 454, w: 38, h: 146 },
+          { x: 215, y: 462, w: 34, h: 128 },
+          { x: 295, y: 468, w: 30, h: 112 },
+          { x: 385, y: 472, w: 28, h: 98 },
+          { x: 830, y: 466, w: 32, h: 114 },
+          { x: 1135, y: 456, w: 36, h: 138 },
+          { x: 1215, y: 458, w: 34, h: 126 },
+        ];
+        for (const cd of cedars) {
+          ctx.fillStyle = 'rgba(42, 60, 82, 0.56)';
+          ctx.beginPath();
+          ctx.moveTo(cd.x, cd.y - cd.h);
+          ctx.lineTo(cd.x + cd.w, cd.y);
+          ctx.lineTo(cd.x - cd.w, cd.y);
+          ctx.closePath();
+          ctx.fill();
+          // Layered snow tiers on cedar boughs
+          ctx.fillStyle = 'rgba(238, 248, 255, 0.68)';
+          for (let tier = 0; tier < 3; tier++) {
+            const ty = cd.y - cd.h + tier * (cd.h * 0.28);
+            const tw = cd.w * (0.34 + tier * 0.22);
+            ctx.beginPath();
+            ctx.moveTo(cd.x, ty);
+            ctx.lineTo(cd.x + tw, ty + cd.h * 0.22);
+            ctx.quadraticCurveTo(cd.x, ty + cd.h * 0.14, cd.x - tw, ty + cd.h * 0.22);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
+
+        // Subtle icy-silver frozen lake reflection ribbon in valley floor
+        ctx.fillStyle = 'rgba(220, 240, 255, 0.32)';
+        ctx.fillRect(360, 444, 460, 14);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+        ctx.fillRect(540 + Math.sin(frame * 0.03) * 8, 447, 130, 5);
       } else {
         // Ash & Snow Shrine: Towering volcanic caldera peak with snow streaks, lava vein & rising ash plume
         const vx = W * 0.5 + 35;
@@ -966,6 +1088,99 @@
             ctx.restore();
           }
         }
+      } else if (stage.id === 'snowfield') {
+        // Frostbound Torii: Snow-laden dark indigo boughs + striking Edo winter crimson camellia (tsubaki) blossoms!
+        ctx.strokeStyle = '#141B24';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = 11;
+        ctx.beginPath();
+        ctx.moveTo(-70, 148);
+        ctx.quadraticCurveTo(68, 174 + sway * 0.25, 222, 200 + sway * 0.4);
+        ctx.moveTo(62, 170);
+        ctx.quadraticCurveTo(126, 146, 194, 158 + sway * 0.3);
+        ctx.moveTo(W + 70, 148);
+        ctx.quadraticCurveTo(W - 68, 174 - sway * 0.25, W - 222, 200 - sway * 0.4);
+        ctx.moveTo(W - 62, 170);
+        ctx.quadraticCurveTo(W - 126, 146, W - 194, 158 - sway * 0.3);
+        ctx.stroke();
+
+        // Crisp white snow drifts hugging upper rim of branches
+        ctx.strokeStyle = '#F2F9FF';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(-64, 143);
+        ctx.quadraticCurveTo(68, 168 + sway * 0.25, 214, 195 + sway * 0.4);
+        ctx.moveTo(W + 64, 143);
+        ctx.quadraticCurveTo(W - 68, 168 - sway * 0.25, W - 214, 195 - sway * 0.4);
+        ctx.stroke();
+
+        // Dark glossy winter camellia leaves + vibrant vermilion winter tsubaki blossoms with gold centers
+        const drawCamellia = (cx, cy, sc) => {
+          // Glossy dark leaves
+          ctx.fillStyle = '#182C26';
+          for (const ang of [-0.6, 0.5, 2.5]) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.rotate(ang);
+            ctx.beginPath();
+            ctx.ellipse(14 * sc, 0, 12 * sc, 5.5 * sc, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+          // 5-petal crimson winter blossom
+          ctx.fillStyle = '#C82820';
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 1.6;
+          for (let p = 0; p < 5; p++) {
+            const a = (p / 5) * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(cx + Math.cos(a) * 7 * sc, cy + Math.sin(a) * 7 * sc, 7.5 * sc, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          ctx.fillStyle = '#F5CF6B';
+          ctx.beginPath();
+          ctx.arc(cx, cy, 4.2 * sc, 0, Math.PI * 2);
+          ctx.fill();
+        };
+
+        const blooms = [
+          { x: 42 + sway * 0.2, y: 168, s: 1.05 },
+          { x: 138 + sway * 0.32, y: 186, s: 0.88 },
+          { x: 172 + sway * 0.3, y: 156, s: 0.78 },
+          { x: W - 42 - sway * 0.2, y: 168, s: 1.05 },
+          { x: W - 138 - sway * 0.32, y: 186, s: 0.88 },
+          { x: W - 172 - sway * 0.3, y: 156, s: 0.78 },
+        ];
+        for (const bl of blooms) {
+          drawCamellia(bl.x, bl.y, bl.s);
+        }
+
+        // Foreground snow-draped shrine boulders in extreme bottom corners
+        const drawSnowRock = (rx, flip) => {
+          ctx.save();
+          ctx.translate(rx, gy + 28);
+          ctx.scale(flip, 1);
+          ctx.fillStyle = '#18212C';
+          ctx.beginPath();
+          ctx.moveTo(-70, 90);
+          ctx.lineTo(-34, -4);
+          ctx.lineTo(28, 6);
+          ctx.lineTo(66, 36);
+          ctx.lineTo(95, 90);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#EAF5FD';
+          ctx.beginPath();
+          ctx.moveTo(-34, -4);
+          ctx.quadraticCurveTo(0, -14, 28, 6);
+          ctx.quadraticCurveTo(4, 10, -28, 10);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        };
+        drawSnowRock(10, 1);
+        drawSnowRock(W - 10, -1);
       } else {
         // Ash & Snow Shrine: gnarled snow-draped ukiyo-e pine boughs (matsu) & faceted basalt rocks
         ctx.strokeStyle = '#151312';
@@ -1418,6 +1633,168 @@
       }
     }
 
+    drawSnowfieldLandmark(ctx, W, gy, frame) {
+      const cx = W * 0.5;
+      // Soft rolling winter snowbanks spanning shrine horizon
+      ctx.fillStyle = '#DCEBF6';
+      ctx.beginPath();
+      ctx.moveTo(-140, gy);
+      ctx.quadraticCurveTo(220, gy - 36, 480, gy - 18);
+      ctx.quadraticCurveTo(640, gy - 26, 820, gy - 16);
+      ctx.quadraticCurveTo(1080, gy - 38, W + 140, gy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(42, 62, 86, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Central Snow-Capped Vermilion Shrine Torii (inspired by Hiroshige winter woodblocks)
+      const colW = 26;
+      const span = 210;
+      const topY = gy - 284;
+
+      // Stone pedestal bases (kamebara) + snow collars
+      ctx.fillStyle = '#252E38';
+      ctx.fillRect(cx - span * 0.5 - 10, gy - 34, colW + 20, 34);
+      ctx.fillRect(cx + span * 0.5 - colW - 10, gy - 34, colW + 20, 34);
+
+      // Weathered vermilion pillars with cel shading
+      const pGrad = ctx.createLinearGradient(cx - span * 0.5, 0, cx - span * 0.5 + colW, 0);
+      pGrad.addColorStop(0, '#7E1D18');
+      pGrad.addColorStop(0.55, '#B62D24');
+      pGrad.addColorStop(1, '#D14536');
+      ctx.fillStyle = pGrad;
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 3;
+      ctx.fillRect(cx - span * 0.5, topY + 26, colW, gy - topY - 58);
+      ctx.strokeRect(cx - span * 0.5, topY + 26, colW, gy - topY - 58);
+      ctx.fillRect(cx + span * 0.5 - colW, topY + 26, colW, gy - topY - 58);
+      ctx.strokeRect(cx + span * 0.5 - colW, topY + 26, colW, gy - topY - 58);
+
+      // Lower nuki tie-beam + snow strip on top
+      ctx.fillStyle = '#B22A22';
+      ctx.fillRect(cx - span * 0.5 - 46, topY + 66, span + 92, 18);
+      ctx.strokeRect(cx - span * 0.5 - 46, topY + 66, span + 92, 18);
+      ctx.fillStyle = '#F2F9FF';
+      ctx.beginPath();
+      ctx.moveTo(cx - span * 0.5 - 44, topY + 66);
+      ctx.quadraticCurveTo(cx, topY + 57, cx + span * 0.5 + 44, topY + 66);
+      ctx.lineTo(cx + span * 0.5 + 42, topY + 71);
+      ctx.lineTo(cx - span * 0.5 - 42, topY + 71);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sweeping upper kasagi lintel with upturned tips
+      ctx.fillStyle = '#1C1B1E';
+      ctx.beginPath();
+      ctx.moveTo(cx - span * 0.5 - 78, topY - 2);
+      ctx.quadraticCurveTo(cx, topY + 18, cx + span * 0.5 + 78, topY - 2);
+      ctx.lineTo(cx + span * 0.5 + 66, topY + 20);
+      ctx.quadraticCurveTo(cx, topY + 34, cx - span * 0.5 - 66, topY + 20);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#B82C22';
+      ctx.fillRect(cx - span * 0.5 - 58, topY + 19, span + 116, 13);
+      ctx.strokeRect(cx - span * 0.5 - 58, topY + 19, span + 116, 13);
+
+      // Thick sculpted white snow drift resting atop the kasagi roof!
+      ctx.fillStyle = '#F5FBFF';
+      ctx.beginPath();
+      ctx.moveTo(cx - span * 0.5 - 76, topY - 2);
+      ctx.quadraticCurveTo(cx - 80, topY - 14, cx, topY - 2);
+      ctx.quadraticCurveTo(cx + 80, topY - 14, cx + span * 0.5 + 76, topY - 2);
+      ctx.quadraticCurveTo(cx, topY + 14, cx - span * 0.5 - 76, topY - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(72, 102, 132, 0.45)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      // Center shrine plaque (Gakuzuka) reading 雪
+      ctx.fillStyle = '#181615';
+      ctx.fillRect(cx - 18, topY + 32, 36, 48);
+      ctx.strokeStyle = '#E8B84B';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 16, topY + 34, 32, 44);
+      ctx.fillStyle = '#F2F9FF';
+      ctx.font = 'bold 24px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('雪', cx, topY + 56);
+
+      // Sacred shimenawa rope + swaying white paper shide under nuki beam
+      const sway = Math.sin(frame * 0.05) * 3;
+      ctx.strokeStyle = '#C9A86A';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(cx - span * 0.5 + colW, topY + 84);
+      ctx.quadraticCurveTo(cx, topY + 104, cx + span * 0.5 - colW, topY + 84);
+      ctx.stroke();
+      ctx.fillStyle = '#FAF8F2';
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 1.2;
+      for (const sx of [-54, -18, 18, 54]) {
+        const sy = topY + 91 + (Math.abs(sx) < 30 ? 4 : 0);
+        ctx.beginPath();
+        ctx.moveTo(cx + sx, sy);
+        ctx.lineTo(cx + sx + 6 + sway * 0.5, sy + 12);
+        ctx.lineTo(cx + sx - 4 + sway, sy + 20);
+        ctx.lineTo(cx + sx + 5 + sway, sy + 30);
+        ctx.lineTo(cx + sx - 6 + sway * 0.8, sy + 26);
+        ctx.lineTo(cx + sx + 1 + sway * 0.4, sy + 14);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Flanking Snow-Viewing Stone Lanterns (Yukimi-doro) with warm amber candle glow
+      const flicker = 0.86 + Math.sin(frame * 0.14) * 0.14;
+      for (const lx of [228, W - 228]) {
+        // Warm amber candlelight radial halo
+        const lGlow = ctx.createRadialGradient(lx, gy - 92, 4, lx, gy - 92, 68 * flicker);
+        lGlow.addColorStop(0, 'rgba(255, 220, 126, 0.58)');
+        lGlow.addColorStop(0.5, 'rgba(240, 158, 62, 0.22)');
+        lGlow.addColorStop(1, 'rgba(240, 158, 62, 0)');
+        ctx.fillStyle = lGlow;
+        ctx.beginPath();
+        ctx.arc(lx, gy - 92, 68 * flicker, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Carved stone pedestal & arched legs
+        ctx.fillStyle = '#3F4B58';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.2;
+        ctx.fillRect(lx - 18, gy - 68, 36, 68);
+        ctx.strokeRect(lx - 18, gy - 68, 36, 68);
+        // Firebox chamber
+        ctx.fillStyle = '#2A333E';
+        ctx.fillRect(lx - 20, gy - 110, 40, 42);
+        ctx.strokeRect(lx - 20, gy - 110, 40, 42);
+        // Glowing shoji flame window
+        ctx.fillStyle = `rgba(255, 214, 114, ${0.85 * flicker})`;
+        ctx.fillRect(lx - 12, gy - 102, 24, 26);
+        // Wide hexagonal stone umbrella roof (kasa)
+        ctx.fillStyle = '#4B5968';
+        ctx.beginPath();
+        ctx.moveTo(lx - 42, gy - 108);
+        ctx.lineTo(lx, gy - 134);
+        ctx.lineTo(lx + 42, gy - 108);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Thick snow cap crowning lantern roof
+        ctx.fillStyle = '#F2F9FF';
+        ctx.beginPath();
+        ctx.moveTo(lx - 40, gy - 110);
+        ctx.quadraticCurveTo(lx, gy - 140, lx + 40, gy - 110);
+        ctx.quadraticCurveTo(lx, gy - 122, lx - 40, gy - 110);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
     drawAmbient(ctx, stage) {
       // 1. Diagonal moonlit rain streaks (Bamboo Moon Courtyard)
       if (IB.vfx.rain && IB.vfx.rain.length > 0) {
@@ -1475,6 +1852,40 @@
             ctx.fillStyle = fGrad;
             ctx.beginPath();
             ctx.arc(0, 0, a.size * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        } else if (a.type === 'blizzard') {
+          if (a.sub === 'gust') {
+            ctx.strokeStyle = `rgba(232, 246, 255, ${0.18 * (a.depth || 0.7)})`;
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(-a.size * 0.5, 0);
+            ctx.lineTo(a.size * 0.5, a.size * 0.14);
+            ctx.stroke();
+          } else if (a.sub === 'crystal') {
+            // Crisp 6-pointed ukiyo-e snow crystal (雪の結晶)
+            ctx.rotate(a.rot);
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.globalAlpha = 0.65 + 0.3 * (a.depth || 0.7);
+            ctx.lineWidth = 1.3;
+            for (let arm = 0; arm < 3; arm++) {
+              const ang = (arm * Math.PI) / 3;
+              const dx = Math.cos(ang) * a.size;
+              const dy = Math.sin(ang) * a.size;
+              ctx.beginPath();
+              ctx.moveTo(-dx, -dy);
+              ctx.lineTo(dx, dy);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#D8F2FF';
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size * 0.26, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = '#F6FBFF';
+            ctx.globalAlpha = 0.48 + 0.44 * (a.depth || 0.7);
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size * 0.54, 0, Math.PI * 2);
             ctx.fill();
           }
         } else {
@@ -1549,6 +1960,14 @@
           ctx.lineTo(4, -h + 18);
           ctx.lineTo(14, -h + 2);
           ctx.lineTo(18, -h + 26);
+        } else if (g.headgear === 'snowveil') {
+          // Flowing silver hair + diagonal kanzashi silhouette
+          ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
+          ctx.moveTo(-8, -h + 20);
+          ctx.lineTo(-26, -h + 52);
+          ctx.lineTo(-6, -h + 44);
+          ctx.moveTo(2, -h + 12);
+          ctx.lineTo(-14, -h - 6);
         } else {
           ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
         }
@@ -1602,6 +2021,13 @@
       let armAngle = -0.35;
       let weaponAngle = -0.55;
       let bodyRot = 0;
+
+      // YUKI: distinct poised wide-sweep naginata stance (visual silhouette only; hitboxes untouched)
+      if (f.data.id === 'yuki') {
+        torsoLean = 0.04;
+        armAngle = -0.18;
+        weaponAngle = -0.32;
+      }
 
       if (f.state === 'walk') {
         const w = Math.sin(t * 0.28);
@@ -2119,6 +2545,28 @@
         ctx.lineTo(4, -15);
         ctx.stroke();
         ctx.setLineDash([]);
+      } else if (f.data.id === 'yuki' && !hitFlash) {
+        // Frost-white silver kimono trim + six-petal winter snowflake mon (雪輪紋)
+        ctx.strokeStyle = '#EAF6FF';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-13.5, -48);
+        ctx.lineTo(5, -16);
+        ctx.stroke();
+        // Embroidered snowflake crest on chest
+        ctx.strokeStyle = '#D8F1FF';
+        ctx.lineWidth = 1.6;
+        for (let a = 0; a < 3; a++) {
+          const ang = (a * Math.PI) / 3;
+          ctx.beginPath();
+          ctx.moveTo(11 - Math.cos(ang) * 5.2, -29 - Math.sin(ang) * 5.2);
+          ctx.lineTo(11 + Math.cos(ang) * 5.2, -29 + Math.sin(ang) * 5.2);
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(11, -29, 1.8, 0, Math.PI * 2);
+        ctx.fill();
       }
       ctx.restore(); // end torso clip
 
@@ -2127,6 +2575,39 @@
       ctx.lineWidth = 3.1;
       ctx.stroke();
       ctx.restore();
+
+      // YUKI: Sculpted white snow-fur winter shoulder mantle (distinct upper-body silhouette!)
+      if (f.data.id === 'yuki') {
+        ctx.save();
+        const furGrad = ctx.createLinearGradient(-24, -52, 24, -34);
+        furGrad.addColorStop(0, '#C5DDEE');
+        furGrad.addColorStop(0.5, '#EFF8FF');
+        furGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : furGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(-25, -45);
+        ctx.quadraticCurveTo(-18, -53, -6, -51);
+        ctx.quadraticCurveTo(4, -53, 18, -50);
+        ctx.quadraticCurveTo(26, -47, 25, -39);
+        ctx.quadraticCurveTo(16, -33, 6, -37);
+        ctx.quadraticCurveTo(-5, -32, -16, -37);
+        ctx.quadraticCurveTo(-26, -34, -25, -45);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (!hitFlash) {
+          // Pale glacier-blue scalloped shadow fold on fur mantle
+          ctx.strokeStyle = 'rgba(72, 128, 174, 0.42)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(-18, -42);
+          ctx.quadraticCurveTo(-4, -37, 16, -42);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
 
       // Cel-Shaded Obi Waist Sash + Front Knot + Flowing Sash Tails
       ctx.save();
@@ -2569,6 +3050,96 @@
         ctx.closePath();
         ctx.fill();
         ctx.restore();
+      } else if (f.data.headgear === 'snowveil') {
+        // YUKI: Flowing cel-shaded silver-white hair + snow-silk hairband + ornate ice-crystal crescent kanzashi hairpin!
+        ctx.save();
+        const hairSway = Math.sin(t * 0.14) * 3.0;
+        // Long twin sweeping silver-white hair locks flowing behind shoulder
+        const sHairGrad = ctx.createLinearGradient(-28, -76, 10, -28);
+        sHairGrad.addColorStop(0, '#FFFFFF');
+        sHairGrad.addColorStop(0.55, '#DDECF7');
+        sHairGrad.addColorStop(1, '#9ABED8');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : sHairGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-10, -75);
+        ctx.quadraticCurveTo(-29 - hairSway, -54, -22 - hairSway * 1.1, -24);
+        ctx.quadraticCurveTo(-12 - hairSway * 0.5, -34, -6, -42);
+        ctx.quadraticCurveTo(-15 - hairSway * 0.6, -28, -9 - hairSway * 0.4, -18);
+        ctx.quadraticCurveTo(0, -34, 2, -48);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sleek snow-white hair crown & side bangs framing face
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : sHairGrad;
+        ctx.beginPath();
+        ctx.arc(0, -66, 17, Math.PI * 0.88, Math.PI * 2.12);
+        ctx.lineTo(18, -68);
+        ctx.quadraticCurveTo(10, -74, 2, -73);
+        ctx.lineTo(-4, -60);
+        ctx.lineTo(-10, -69);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Elevated winter chignon bun at upper-back crown
+        ctx.beginPath();
+        ctx.arc(-11, -78, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Ice-blue silk ribbon band wrapping crown
+        ctx.fillStyle = '#3C7CA8';
+        ctx.beginPath();
+        ctx.moveTo(-16, -73);
+        ctx.quadraticCurveTo(2, -77, 17, -71);
+        ctx.lineTo(16, -67);
+        ctx.quadraticCurveTo(2, -72.5, -15, -69);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Ornate diagonal Ice-Crystal Crescent Kanzashi Hairpin + dangling frost tassel
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-25, -88);
+        ctx.lineTo(4, -71);
+        ctx.stroke();
+        ctx.strokeStyle = '#9CE0FF';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Crystalline snow-blossom ornament on kanzashi tip
+        ctx.fillStyle = '#D6F3FF';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-25, -96);
+        ctx.lineTo(-20, -88);
+        ctx.lineTo(-25, -80);
+        ctx.lineTo(-30, -88);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Dangling pale-cyan silk charm tassel
+        ctx.strokeStyle = '#7EC4E8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-25, -81);
+        ctx.quadraticCurveTo(-28 - hairSway * 0.5, -72, -24 - hairSway * 0.7, -64);
+        ctx.stroke();
+
+        // Cool glacier-blue iris highlight over eye
+        if (!hitFlash) {
+          ctx.fillStyle = '#56B4E8';
+          ctx.fillRect(10.0, -65.2, 3.6, 3.6);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(10.4, -64.8, 1.6, 1.6);
+        }
+        ctx.restore();
       }
 
       // === 4. LEAD ARM, DRAPED SLEEVE & WEAPON ===
@@ -2965,6 +3536,86 @@
         ctx.moveTo(74, 3.2);
         ctx.quadraticCurveTo(108, 4.8, 133, -3.5);
         ctx.stroke();
+      } else if (weapon === 'frost_naginata') {
+        // YUKI: Frost-Crescent Naginata (氷月薙刀) — indigo-ivory pole, crescent guard, fluttering ice ribbons & wide broad crescent glaive!
+        const poleGrad = ctx.createLinearGradient(0, -4, 0, 4);
+        poleGrad.addColorStop(0, '#DCECF8');
+        poleGrad.addColorStop(0.5, '#527EA3');
+        poleGrad.addColorStop(1, '#1A2D42');
+        ctx.fillStyle = poleGrad;
+        ctx.fillRect(-46, -3.6, 114, 7.2);
+        ctx.strokeRect(-46, -3.6, 114, 7.2);
+        // Silver-ice ferrules & pommel spike
+        ctx.fillStyle = '#EBF7FF';
+        ctx.fillRect(-48, -4.4, 8, 8.8);
+        ctx.strokeRect(-48, -4.4, 8, 8.8);
+        ctx.fillRect(60, -5.2, 8.5, 10.4);
+        ctx.strokeRect(60, -5.2, 8.5, 10.4);
+
+        // Twin fluttering pale-cyan silk sash streamers (distinct from Suzaku's crimson tassel)
+        const rWave = Math.sin((t || 0) * 0.18) * 3.2;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 5.4;
+        ctx.beginPath();
+        ctx.moveTo(64, 4);
+        ctx.quadraticCurveTo(50 + rWave, 16, 36 + rWave * 1.2, 23);
+        ctx.stroke();
+        ctx.strokeStyle = '#7EC4E8';
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 4.4;
+        ctx.beginPath();
+        ctx.moveTo(66, 4);
+        ctx.quadraticCurveTo(60 - rWave * 0.6, 17, 52 - rWave, 27);
+        ctx.stroke();
+        ctx.strokeStyle = '#EBF8FF';
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+
+        // Ornate crescent-moon crossguard collar
+        ctx.fillStyle = '#B8E4FA';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(69, 0, 10.5, -Math.PI * 0.45, Math.PI * 0.45, true);
+        ctx.lineTo(72, 6);
+        ctx.arc(71, 0, 6.2, Math.PI * 0.45, -Math.PI * 0.45, false);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Wide broad sweeping Frost-Steel Crescent Glaive (distinct broader belly & crystalline cyan sheen!)
+        const frostGrad = ctx.createLinearGradient(68, -14, 144, 10);
+        frostGrad.addColorStop(0, '#9AD4F2');
+        frostGrad.addColorStop(0.45, '#E4F6FF');
+        frostGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = frostGrad;
+        ctx.beginPath();
+        ctx.moveTo(68, -5.0);
+        ctx.quadraticCurveTo(106, -15.5, 142, -7.2);
+        ctx.quadraticCurveTo(128, 8.5, 98, 10.2);
+        ctx.quadraticCurveTo(80, 9.5, 68, 5.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // Glacier-blue cel shadow spine along upper fuller
+        ctx.fillStyle = 'rgba(42, 102, 152, 0.44)';
+        ctx.beginPath();
+        ctx.moveTo(68, -4.8);
+        ctx.quadraticCurveTo(106, -15.0, 139, -7.0);
+        ctx.quadraticCurveTo(108, -3.8, 68, -0.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Luminous ice-white razor edge highlight
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(73, 4.2);
+        ctx.quadraticCurveTo(104, 8.8, 136, -5.4);
+        ctx.stroke();
       }
     }
 
@@ -3036,6 +3687,47 @@
           ctx.fill();
           ctx.fillStyle = '#E8B84B';
           ctx.fillRect(-24, -2.2, 12, 4.4);
+        } else if (p.style === 'frost') {
+          // YUKI: Spinning luminous Frost Crescent wave + 6-point crystalline ice core
+          const fGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius * 1.45);
+          fGlow.addColorStop(0, 'rgba(200, 240, 255, 0.65)');
+          fGlow.addColorStop(0.55, 'rgba(60, 138, 198, 0.32)');
+          fGlow.addColorStop(1, 'rgba(60, 138, 198, 0)');
+          ctx.fillStyle = fGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 1.45, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Outer dark sumi crescent + glacier-blue body + ice-white leading rim
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 13;
+          ctx.beginPath();
+          ctx.arc(-6, 0, p.radius, -1.22, 1.22);
+          ctx.stroke();
+          ctx.strokeStyle = '#5BB3E6';
+          ctx.lineWidth = 7.5;
+          ctx.beginPath();
+          ctx.arc(-2, 0, p.radius - 2, -1.14, 1.14);
+          ctx.stroke();
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2.8;
+          ctx.beginPath();
+          ctx.arc(1, 0, p.radius - 4, -0.95, 0.95);
+          ctx.stroke();
+
+          // Spinning 6-pointed snowflake core inside wave
+          ctx.save();
+          ctx.rotate(frame * 0.22);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 2.2;
+          for (let a = 0; a < 3; a++) {
+            const ang = (a * Math.PI) / 3;
+            ctx.beginPath();
+            ctx.moveTo(-Math.cos(ang) * 12, -Math.sin(ang) * 12);
+            ctx.lineTo(Math.cos(ang) * 12, Math.sin(ang) * 12);
+            ctx.stroke();
+          }
+          ctx.restore();
         } else {
           // Glowing vermilion spirit talisman with aura
           const tGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
@@ -3323,30 +4015,50 @@
     }
 
     drawDebugBoxes(ctx, p1, p2, projectiles) {
+      ctx.save();
       const fighters = [p1, p2];
       for (const f of fighters) {
         const hurt = f.getHurtbox();
-        ctx.strokeStyle = '#2B8A3E';
-        ctx.fillStyle = 'rgba(43, 138, 62, 0.18)';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#29B858';
+        ctx.fillStyle = 'rgba(41, 184, 88, 0.20)';
+        ctx.lineWidth = 2.5;
         ctx.fillRect(hurt.x, hurt.y, hurt.w, hurt.h);
         ctx.strokeRect(hurt.x, hurt.y, hurt.w, hurt.h);
 
+        // Crisp corner ticks & tiny HURT tag for instant readability
+        ctx.fillStyle = 'rgba(20, 42, 26, 0.85)';
+        ctx.fillRect(hurt.x, hurt.y - 14, 38, 13);
+        ctx.fillStyle = '#8CF5AE';
+        ctx.font = 'bold 9px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('HURT', hurt.x + 4, hurt.y - 7);
+
         const hit = f.getHitbox();
         if (hit) {
-          ctx.strokeStyle = '#D92626';
-          ctx.fillStyle = 'rgba(217, 38, 38, 0.28)';
+          ctx.strokeStyle = '#FF382E';
+          ctx.fillStyle = 'rgba(255, 56, 46, 0.30)';
+          ctx.lineWidth = 2.8;
           ctx.fillRect(hit.x, hit.y, hit.w, hit.h);
           ctx.strokeRect(hit.x, hit.y, hit.w, hit.h);
+
+          ctx.fillStyle = 'rgba(130, 14, 14, 0.92)';
+          ctx.fillRect(hit.x, hit.y - 15, 36, 14);
+          ctx.fillStyle = '#FFE4A8';
+          ctx.font = 'bold 9.5px monospace';
+          ctx.fillText('HIT', hit.x + 5, hit.y - 7.5);
         }
       }
       for (const pr of projectiles) {
-        ctx.strokeStyle = '#D92626';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#FF382E';
+        ctx.fillStyle = 'rgba(255, 56, 46, 0.25)';
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
         ctx.arc(pr.x, pr.y, pr.radius, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
+      ctx.restore();
     }
 
     drawPaperOverlay(ctx, W, H) {
@@ -3847,7 +4559,7 @@
         ctx.moveTo(-36, 44);
         ctx.quadraticCurveTo(8, 50, 44, 40);
         ctx.stroke();
-      } else {
+      } else if (id === 'suzaku') {
         // SUZAKU: Sculpted porcelain Kitsune fox mask close-up with glowing golden fox eye & crimson brushwork
         ctx.fillStyle = '#181614';
         ctx.beginPath();
@@ -3919,6 +4631,134 @@
         ctx.lineTo(0, -44);
         ctx.closePath();
         ctx.fill();
+      } else if (id === 'yuki') {
+        // YUKI: Flowing cel-shaded silver-white hair + snow-fur collar + ice-crystal kanzashi + serene glacier-blue warrior eye!
+        // Snow-fur winter collar framing shoulders
+        ctx.fillStyle = '#EDF7FF';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-120, 96);
+        ctx.quadraticCurveTo(-48, 34, 6, 46);
+        ctx.quadraticCurveTo(64, 34, 118, 94);
+        ctx.quadraticCurveTo(54, 114, 0, 98);
+        ctx.quadraticCurveTo(-56, 114, -120, 96);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sweeping silver-white hair cascade
+        const yHairGrad = ctx.createLinearGradient(-120, -110, 90, 80);
+        yHairGrad.addColorStop(0, '#FFFFFF');
+        yHairGrad.addColorStop(0.58, '#D7EAF7');
+        yHairGrad.addColorStop(1, '#8CB6D4');
+        ctx.fillStyle = yHairGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-88, 96);
+        ctx.quadraticCurveTo(-132, 18, -114, -56);
+        ctx.lineTo(-68, -106);
+        ctx.lineTo(14, -96);
+        ctx.lineTo(76, -84);
+        ctx.lineTo(66, -34);
+        ctx.lineTo(18, -46);
+        ctx.lineTo(-14, -12);
+        ctx.lineTo(-34, -46);
+        ctx.lineTo(-56, 62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Ice-blue silk headband ribbon + ornate silver-crystal kanzashi hairpin
+        ctx.fillStyle = '#3C7CA8';
+        ctx.beginPath();
+        ctx.moveTo(-78, -68);
+        ctx.lineTo(72, -58);
+        ctx.lineTo(68, -36);
+        ctx.lineTo(-74, -46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-124, -104);
+        ctx.lineTo(-10, -48);
+        ctx.stroke();
+        ctx.strokeStyle = '#9CE0FF';
+        ctx.lineWidth = 3.2;
+        ctx.stroke();
+
+        // Crystalline ice-diamond blossom on kanzashi
+        ctx.fillStyle = '#E0F6FF';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-102, -118);
+        ctx.lineTo(-82, -92);
+        ctx.lineTo(-102, -66);
+        ctx.lineTo(-122, -92);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sharp, poised glacier-blue eye with luminous crystalline flare
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-4, -8);
+        ctx.lineTo(56, -20);
+        ctx.lineTo(49, 5);
+        ctx.lineTo(2, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        ctx.fillStyle = '#1C4B73';
+        ctx.beginPath();
+        ctx.arc(29, -7, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#6BD0FF';
+        ctx.beginPath();
+        ctx.arc(30, -7, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#12263A';
+        ctx.beginPath();
+        ctx.arc(31, -7, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(26, -11, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Graceful angled brow, nose bridge & composed resolute mouth
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 5.2;
+        ctx.beginPath();
+        ctx.moveTo(-12, -22);
+        ctx.lineTo(58, -13);
+        ctx.stroke();
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(42, 8);
+        ctx.lineTo(50, 22);
+        ctx.lineTo(43, 25);
+        ctx.stroke();
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(12, 38);
+        ctx.quadraticCurveTo(28, 35, 42, 39);
+        ctx.stroke();
+
+        // Crystalline cyan horizontal eye gleam
+        ctx.strokeStyle = 'rgba(182, 238, 255, 0.9)';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(86, -14);
+        ctx.stroke();
       }
 
       // Dynamic diagonal blade sheen slashing across portrait corner
@@ -3970,6 +4810,23 @@
           ? 'FINAL ROUND'
           : 'ROUND ' + game.roundNum;
       ctx.fillText(roundLabel, W * 0.5, 98);
+
+      // === ARCADE LADDER PROGRESS BADGE (sits cleanly beneath ROUND box, zero HP bar overlap) ===
+      if (game.ladderStatus && game.ladderStatus.active) {
+        const ls = game.ladderStatus;
+        const bx = W * 0.5 - 52;
+        const by = 110;
+        const bw = 104;
+        const bh = 20;
+        ctx.fillStyle = '#921B16';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#E8B84B';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx + 0.8, by + 0.8, bw - 1.6, bh - 1.6);
+        ctx.fillStyle = '#FFF5DC';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText(`LADDER ${ls.stageNum}/${ls.totalStages}`, W * 0.5, by + 10.5);
+      }
       ctx.restore();
 
       // === HEALTH BARS ===
@@ -3988,25 +4845,236 @@
         this.drawComboCallout(ctx, W - 118, 178, p1.comboCount, p1.comboDamage, '#1E3A52', 'right');
       }
 
-      // Training Mode Frame Data Strip
+      // Training Mode Frame Data Lab Strip (pure read-only telemetry)
       if (game.mode === 'training' || game.showHitboxes) {
-        ctx.save();
-        ctx.fillStyle = 'rgba(20, 18, 16, 0.82)';
-        ctx.fillRect(W * 0.5 - 210, H - 54, 420, 26);
-        ctx.strokeStyle = '#C9963B';
-        ctx.lineWidth = 1.5;
-        ctx.strokeRect(W * 0.5 - 210, H - 54, 420, 26);
-        ctx.fillStyle = '#F2E9D8';
-        ctx.font = 'bold 12px monospace';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const m = p1.currentMove;
-        const info = m
-          ? `P1: ${m.name} | S:${m.startup}f A:${m.active}f R:${m.recovery}f | DMG:${m.damage}`
-          : 'DOJO: [B] Toggle Hitboxes  |  Auto-Heal Active  |  Full Spirit';
-        ctx.fillText(info, W * 0.5, H - 41);
-        ctx.restore();
+        this.drawDojoFrameData(ctx, W, H, p1, p2, game);
       }
+    }
+
+    drawDojoFrameData(ctx, W, H, p1, p2, game) {
+      if (this._lastDojoFighterId !== p1.data.id) {
+        this._lastDojoFighterId = p1.data.id;
+        this._lastDojoMove = null;
+      }
+      if (p1.currentMove) {
+        this._lastDojoMove = {
+          move: p1.currentMove,
+          frame: p1.moveFrame,
+          activeNow: true,
+          hit: !!p1.moveHasHit,
+          blocked: !!p1.moveWasBlocked,
+        };
+      } else if (this._lastDojoMove) {
+        this._lastDojoMove.activeNow = false;
+      }
+
+      const pw = 548;
+      const ph = 70;
+      const px = W * 0.5 - pw * 0.5;
+      const py = H - ph - 12;
+
+      ctx.save();
+      // Lacquer woodblock panel frame
+      ctx.fillStyle = 'rgba(18, 16, 14, 0.90)';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = '#C9963B';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px, py, pw, ph);
+      ctx.strokeStyle = 'rgba(242, 233, 216, 0.22)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 3, py + 3, pw - 6, ph - 6);
+
+      // Top-left LAB badge
+      ctx.fillStyle = '#C82820';
+      ctx.fillRect(px + 8, py + 7, 108, 17);
+      ctx.fillStyle = '#FFF5E0';
+      ctx.font = 'bold 10px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('FRAME DATA LAB', px + 62, py + 15.5);
+
+      const rec = this._lastDojoMove;
+      if (rec && rec.move) {
+        const m = rec.move;
+        const startup = m.startup || 0;
+        const active = m.active || 0;
+        const recovery = m.recovery || 0;
+        const total = Math.max(1, startup + active + recovery);
+        const remAfterFirstActive = Math.max(0, active - 1) + recovery;
+        const onHitVal = m.knockdown ? 'KD' : (m.hitstun || 0) - remAfterFirstActive;
+        const onBlkVal = m.type === 'unblockable' ? 'UNBLK' : (m.blockstun || 0) - remAfterFirstActive;
+        const fmtAdv = (v) => (typeof v === 'string' ? v : (v >= 0 ? '+' + v + 'f' : v + 'f'));
+
+        // Move name & damage
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FFE39C';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(`${p1.data.name} · ${m.kanji || ''} ${m.name}`, px + 124, py + 15.5);
+
+        // Right-aligned On-Hit / On-Block / Damage chips
+        ctx.textAlign = 'right';
+        const advHitStr = `HIT ${fmtAdv(onHitVal)}`;
+        const advBlkStr = `BLK ${fmtAdv(onBlkVal)}`;
+        ctx.font = 'bold 11px monospace';
+        ctx.fillStyle = '#F2E9D8';
+        ctx.fillText(`DMG ${m.damage}`, px + pw - 10, py + 15.5);
+
+        ctx.fillStyle = typeof onBlkVal === 'number' && onBlkVal >= 0 ? '#7BF1A8' : '#F4B961';
+        ctx.fillText(advBlkStr, px + pw - 74, py + 15.5);
+
+        ctx.fillStyle = onHitVal === 'KD' || (typeof onHitVal === 'number' && onHitVal >= 0) ? '#7BF1A8' : '#FF8A7A';
+        ctx.fillText(advHitStr, px + pw - 146, py + 15.5);
+
+        // Visual color-coded Startup / Active / Recovery frame bar
+        const bx = px + 10;
+        const by = py + 29;
+        const bw = pw - 20;
+        const bh = 16;
+        ctx.fillStyle = '#100E0D';
+        ctx.fillRect(bx, by, bw, bh);
+
+        const segW = bw / total;
+        for (let f = 0; f < total; f++) {
+          let col = '#D99B38'; // Recovery
+          if (f < startup) col = '#4EA3D1'; // Startup
+          else if (f < startup + active) col = '#E6392E'; // Active
+          const sx = bx + f * segW;
+          ctx.fillStyle = col;
+          ctx.fillRect(sx + 0.6, by + 1.5, Math.max(1.2, segW - 1.2), bh - 3);
+        }
+
+        // Playhead highlight for current move frame
+        const curF = Math.min(total - 1, Math.max(0, rec.frame));
+        const cx = bx + (curF + 0.5) * segW;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(cx - 1.5, by - 2, 3, bh + 4);
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        // Bottom metrics & legend row
+        ctx.font = 'bold 10.5px monospace';
+        ctx.textAlign = 'left';
+        const phase =
+          curF < startup ? 'STARTUP' : curF < startup + active ? 'ACTIVE' : 'RECOVERY';
+        const statusTag = rec.hit ? ' · HIT!' : rec.blocked ? ' · BLOCKED' : '';
+        ctx.fillStyle = '#8CCDF2';
+        ctx.fillText(`S:${startup}f`, px + 10, py + 56);
+        ctx.fillStyle = '#FF7B70';
+        ctx.fillText(`A:${active}f`, px + 62, py + 56);
+        ctx.fillStyle = '#F2C36B';
+        ctx.fillText(`R:${recovery}f`, px + 114, py + 56);
+        ctx.fillStyle = '#E5DAC5';
+        ctx.fillText(`TOT:${total}f`, px + 170, py + 56);
+        ctx.fillStyle = rec.hit ? '#7BF1A8' : '#FFE39C';
+        ctx.fillText(`${phase} f${curF + 1}/${total}${statusTag}`, px + 242, py + 56);
+
+        // Right legend swatches
+        ctx.textAlign = 'right';
+        ctx.fillStyle = '#8CF5AE';
+        ctx.fillText('■ HURT', px + pw - 62, py + 56);
+        ctx.fillStyle = '#FF6961';
+        ctx.fillText('■ HIT', px + pw - 10, py + 56);
+      } else {
+        // Idle Dojo guide before first attack
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#F2E9D8';
+        ctx.font = 'bold 11.5px monospace';
+        ctx.fillText('PERFORM ANY ATTACK TO INSPECT LIVE FRAME DATA', px + 124, py + 15.5);
+
+        ctx.fillStyle = '#D5C7AD';
+        ctx.font = 'bold 10.5px monospace';
+        ctx.fillText('[F] Light  [G] Heavy  [R] Special  [S+R] Super  [B] Toggle Hitboxes', px + 10, py + 42);
+        ctx.fillStyle = '#8CF5AE';
+        ctx.fillText('■ HURTBOX', px + 10, py + 58);
+        ctx.fillStyle = '#FF6961';
+        ctx.fillText('■ HITBOX', px + 92, py + 58);
+        ctx.fillStyle = '#8CCDF2';
+        ctx.fillText('■ STARTUP', px + 172, py + 58);
+        ctx.fillStyle = '#F2C36B';
+        ctx.fillText('■ RECOVERY  |  Auto-Heal & Full Spirit ON', px + 256, py + 58);
+      }
+      ctx.restore();
+    }
+
+    renderRosterCard(targetCanvas, fighterIdx, opts) {
+      if (!targetCanvas) return;
+      const fData = IB.FIGHTERS[fighterIdx];
+      if (!fData) return;
+      const ctx = targetCanvas.getContext('2d');
+      const W = targetCanvas.width;
+      const H = targetCanvas.height;
+      const pal = fData.palette;
+
+      ctx.save();
+      ctx.clearRect(0, 0, W, H);
+
+      // Woodblock sky/washi gradient tinted with fighter's signature ink hue
+      const bg = ctx.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#F5ECD8');
+      bg.addColorStop(0.68, '#E7D9BD');
+      bg.addColorStop(1, '#D6C4A3');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle rising-sun / moon ink disc behind warrior
+      ctx.fillStyle = hexAlpha(pal.primary, 0.22);
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.44, Math.min(W, H) * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = hexAlpha(pal.primary, 0.42);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // Subtle diagonal sumi-e speed accents
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.06)';
+      ctx.lineWidth = 3;
+      for (let i = -2; i < 6; i++) {
+        ctx.beginPath();
+        ctx.moveTo(i * 46, H);
+        ctx.lineTo(i * 46 + 75, 0);
+        ctx.stroke();
+      }
+
+      // Large translucent Kanji watermark
+      ctx.fillStyle = hexAlpha(pal.primary, 0.14);
+      ctx.font = `900 ${Math.round(H * 0.66)}px serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(fData.kanji, W - 8, H * 0.50);
+
+      // Ground ink band
+      ctx.fillStyle = '#2B241E';
+      ctx.fillRect(0, H - 20, W, 20);
+      ctx.fillStyle = '#C9963B';
+      ctx.fillRect(0, H - 21, W, 2);
+
+      // Render actual cel-shaded Fighter sprite with full weapon & flowing cloth
+      const mockFighter = new IB.Fighter(0, fData, 640, 1);
+      mockFighter.animTime = 14 + fighterIdx * 7;
+      for (let step = 0; step < 8; step++) {
+        mockFighter.updateCloth();
+      }
+      const mockGame = { stage: IB.STAGES[0], frame: 20, superFreeze: 0, koFlash: 0 };
+
+      const baseScale =
+        (opts && opts.scale) ||
+        (fData.id === 'tetsu' ? 0.56 : fData.id === 'suzaku' || fData.id === 'yuki' ? 0.58 : 0.64);
+      const anchorX = (opts && opts.anchorX) || (fData.id === 'yuki' ? W * 0.40 : W * 0.43);
+      const anchorY = (opts && opts.anchorY) || H - 14;
+
+      ctx.save();
+      ctx.translate(anchorX, anchorY);
+      ctx.scale(baseScale, baseScale);
+      ctx.translate(-mockFighter.x, -IB.CONFIG.GROUND_Y);
+      this.drawFighter(ctx, mockFighter, mockGame);
+      ctx.restore();
+
+      // Crisp inner woodblock border
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, W - 3, H - 3);
+      ctx.restore();
     }
 
     drawFighterHUD(ctx, f, idx, x, y, w, h, game) {
@@ -4223,6 +5291,61 @@
         ctx.font = 'bold 15px monospace';
         ctx.fillText(sub, W * 0.5, by + 105);
       }
+      ctx.restore();
+    }
+
+    // Non-blocking woodblock opponent battle taunt strip during Ladder Round 1 intro
+    drawLadderTaunt(ctx, W, H, game) {
+      const ls = game.ladderStatus;
+      if (!ls || !ls.taunt) return;
+      const t = game.roundStateTimer || 0;
+      const alpha = t < 12 ? Math.max(0, t / 12) : t > 70 ? Math.max(0, (78 - t) / 8) : 1;
+      if (alpha <= 0.02) return;
+
+      const opp = IB.FIGHTERS[ls.opponentIdx] || game.fighters[1].data;
+      const boxW = 680;
+      const boxH = 56;
+      const bx = W * 0.5 - boxW * 0.5;
+      const by = 142;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      // Dark sumi lacquer subtitle plate with gold double-border (sits cleanly between LADDER badge and ROUND banner)
+      ctx.fillStyle = 'rgba(18, 15, 14, 0.90)';
+      ctx.fillRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = '#C9963B';
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(bx, by, boxW, boxH);
+      ctx.strokeStyle = 'rgba(242, 233, 216, 0.25)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 3.5, by + 3.5, boxW - 7, boxH - 7);
+
+      // Left opponent kanji hanko seal
+      const sealCol = opp && opp.palette ? opp.palette.primary : '#C82820';
+      ctx.fillStyle = sealCol;
+      ctx.fillRect(bx + 10, by + 9, 38, 38);
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx + 10, by + 9, 38, 38);
+      ctx.fillStyle = '#FFF7E6';
+      ctx.font = 'bold 22px serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(opp ? opp.kanji : '敵', bx + 29, by + 28);
+
+      // Speaker tag + Stage title
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#E8B84B';
+      ctx.font = 'bold 11px monospace';
+      const header = `${opp ? opp.name : 'OPPONENT'} · LADDER ${ls.stageNum}/${ls.totalStages} (${ls.title || ls.difficulty.toUpperCase()})`;
+      ctx.fillText(header, bx + 60, by + 18);
+
+      // Spoken taunt quote
+      ctx.fillStyle = '#FFF7E8';
+      ctx.font = 'italic bold 15.5px Georgia, serif';
+      ctx.fillText(`“${ls.taunt}”`, bx + 60, by + 39);
+
       ctx.restore();
     }
   }

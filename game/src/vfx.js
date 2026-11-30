@@ -155,6 +155,30 @@
             width: 0.7 + depth * 0.7,
           });
         }
+      } else if (type === 'blizzard') {
+        // Frostbound Torii: layered crystalline snowflakes + fine drifting powder + pale frost mist streaks
+        for (let i = 0; i < 76; i++) {
+          const depth = 0.48 + Math.random() * 0.96;
+          const sub = i < 14 ? 'crystal' : i < 66 ? 'flake' : 'gust';
+          this.ambient.push({
+            type: 'blizzard',
+            sub,
+            x: Math.random() * (W + 240) - 80,
+            y: Math.random() * gy,
+            vx: (sub === 'gust' ? -3.4 - Math.random() * 1.8 : -0.95 - Math.random() * 1.25) * depth,
+            vy: (sub === 'gust' ? 0.35 + Math.random() * 0.4 : 0.72 + Math.random() * 1.15) * depth,
+            size:
+              sub === 'crystal'
+                ? (5.2 + Math.random() * 4.5) * depth
+                : sub === 'gust'
+                ? (28 + Math.random() * 36) * depth
+                : (2.0 + Math.random() * 3.8) * depth,
+            rot: Math.random() * Math.PI * 2,
+            vrot: (Math.random() - 0.5) * 0.045,
+            phase: Math.random() * Math.PI * 2,
+            depth,
+          });
+        }
       } else {
         // Ash & Snow Shrine: multi-depth wind-swept snow flurries + rising glowing volcanic embers
         for (let i = 0; i < 72; i++) {
@@ -574,6 +598,23 @@
           } else {
             a.x += Math.sin(a.phase * 0.85) * 0.75;
             a.y += Math.cos(a.phase * 1.15) * 0.45;
+          }
+        } else if (a.type === 'blizzard') {
+          if (a.sub === 'gust') {
+            a.x += a.vx;
+            a.y += a.vy + Math.sin(a.phase * 0.6) * 0.3;
+            if (a.x < -90 || a.y > gy + 20) {
+              a.x = W + 60 + Math.random() * 160;
+              a.y = 40 + Math.random() * (gy - 60);
+            }
+          } else {
+            a.x += a.vx + Math.sin(a.phase * 0.85) * 0.65;
+            a.y += a.vy + Math.cos(a.phase * 0.6) * 0.2;
+            a.rot += a.vrot;
+            if (a.y > gy + 14 || a.x < -36) {
+              a.x = Math.random() * (W + 260);
+              a.y = -16;
+            }
           }
         } else {
           if (a.isEmber) {
