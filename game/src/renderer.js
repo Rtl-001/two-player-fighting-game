@@ -1,9 +1,51 @@
-// INKBLADE — Sumi-e & Ukiyo-e 2D Canvas Renderer + Arcade HUD
+// INKBLADE — Cel-Shaded Sumi-e & Ukiyo-e 2D Canvas Renderer, Cut-In Portraits & Arcade HUD
 (function (root) {
   'use strict';
   const IB = (root.InkBlade = root.InkBlade || {});
 
   const VISUAL_SCALE = 1.52; // Enlarges fighters visually to ~30% viewport height without altering hitboxes/hurtboxes
+
+  // === Color & Cel-Shading Utilities (purely visual, cached for 60 FPS) ===
+  const shadeCache = Object.create(null);
+
+  function parseHex(hex) {
+    if (!hex || hex[0] !== '#') return [20, 18, 16];
+    let h = hex.slice(1);
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    const n = parseInt(h, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  // Blend toward warm paper cream (#FFF7E6) when amount > 0, or toward deep sumi ink (#141210) when amount < 0
+  function shadeHex(hex, amount) {
+    const key = hex + '|' + amount;
+    if (shadeCache[key]) return shadeCache[key];
+    const [r, g, b] = parseHex(hex);
+    const t = Math.min(1, Math.abs(amount));
+    const tr = amount >= 0 ? 255 : 20;
+    const tg = amount >= 0 ? 247 : 18;
+    const tb = amount >= 0 ? 230 : 16;
+    const nr = Math.round(r + (tr - r) * t);
+    const ng = Math.round(g + (tg - g) * t);
+    const nb = Math.round(b + (tb - b) * t);
+    const out = `rgb(${nr},${ng},${nb})`;
+    shadeCache[key] = out;
+    return out;
+  }
+
+  function hexAlpha(hex, alpha) {
+    const [r, g, b] = parseHex(hex);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function getStageRimColor(stage, game) {
+    if (game && game.superFreeze > 0) return '#FFE699';
+    if (game && game.koFlash > 0) return '#FFF6E5';
+    if (!stage) return '#FFE0A3';
+    if (stage.id === 'bamboo') return '#E5F7E3';
+    if (stage.id === 'volcano') return '#FFA06B';
+    return '#FFD992';
+  }
 
   class Renderer {
     constructor(canvas) {
@@ -45,23 +87,39 @@
       const targetCamY = H * 0.5 + (1 - 1 / this.camZoom) * 110;
       this.camY += (targetCamY - this.camY) * 0.12;
 
-      // Screen shake offset
-      const shakeX = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 2 : 0;
-      const shakeY = game.shake > 0 ? (Math.random() - 0.5) * game.shake * 1.6 : 0;
+      // Combined gameplay + pure-visual micro-shake offset (zero gameplay side effects)
+      const vfx = IB.vfx;
+      const totalShake = game.shake + (vfx.visualShakeMag || 0) * 0.55;
+      const shakeX =
+        (totalShake > 0 ? (Math.random() - 0.5) * totalShake * 2.0 : 0) + (vfx.visualShakeX || 0);
+      const shakeY =
+        (totalShake > 0 ? (Math.random() - 0.5) * totalShake * 1.55 : 0) + (vfx.visualShakeY || 0);
+      const shakeRot = vfx.visualShakeRot || 0;
 
       ctx.save();
       ctx.clearRect(0, 0, W, H);
 
       // Apply camera transform
       ctx.translate(W * 0.5 + shakeX, H * 0.5 + shakeY);
+      if (shakeRot !== 0) ctx.rotate(shakeRot);
       ctx.scale(this.camZoom, this.camZoom);
       ctx.translate(-this.camX, -this.camY);
 
       // 1. Background Stage (or Dramatic Super / KO Monochrome Backdrop)
       if (game.koFlash > 0) {
-        this.drawDramaticBackdrop(ctx, W, H, '#F4EAD5', '#C82820', game.koImpactX, game.koImpactY);
+        this.drawDramaticBackdrop(ctx, W, H, '#F4EAD5', '#C82820', game.koImpactX, game.koImpactY, game.frame, true);
       } else if (game.superFreeze > 0) {
-        this.drawDramaticBackdrop(ctx, W, H, '#141210', '#E8B84B', game.superCaster.x, game.superCaster.y - 115);
+        this.drawDramaticBackdrop(
+          ctx,
+          W,
+          H,
+          '#111216',
+          game.superCaster ? game.superCaster.data.palette.primary : '#E8B84B',
+          game.superCaster ? game.superCaster.x : W * 0.5,
+          game.superCaster ? game.superCaster.y - 115 : H * 0.45,
+          game.frame,
+          false
+        );
       } else {
         this.drawStage(ctx, stage, game.frame, this.camX - W * 0.5);
       }
@@ -69,7 +127,7 @@
       // 2. Floor ink splatters
       this.drawFloorStains(ctx);
 
-      // 3. Afterimages
+      // 3. Stylized Silhouette Afterimages
       this.drawGhosts(ctx);
 
       // 4. Fighters (draw attacker on top)
@@ -81,12 +139,13 @@
       // 5. Projectiles
       this.drawProjectiles(ctx, game.projectiles, game.frame);
 
-      // 6. Calligraphic slash arcs, rings, particles
+      // 6. Calligraphic slash arcs, brush rings, cel flares, ink/spark particles
       this.drawSlashes(ctx);
       this.drawRings(ctx);
+      this.drawFlares(ctx);
       this.drawParticles(ctx);
 
-      // 6b. Near-foreground framing parallax layer (purely edge/bottom depth, never obscures combat)
+      // 6b. Near-foreground framing parallax layer + foreground weather
       if (game.koFlash <= 0 && game.superFreeze <= 0) {
         this.drawStageForeground(ctx, stage, game.frame, this.camX - W * 0.5);
       }
@@ -101,12 +160,25 @@
 
       ctx.restore();
 
+      // 8b. Brief luminous radial impact flash (screen space, purely visual)
+      if (vfx.screenFlash && vfx.screenFlash.alpha > 0.012) {
+        ctx.save();
+        const fl = vfx.screenFlash;
+        const grad = ctx.createRadialGradient(fl.x, fl.y, 12, fl.x, fl.y, fl.radius);
+        grad.addColorStop(0, hexAlpha(fl.color, fl.alpha));
+        grad.addColorStop(0.55, hexAlpha(fl.color, fl.alpha * 0.35));
+        grad.addColorStop(1, hexAlpha(fl.color, 0));
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
+
       // 9. Washi paper grain overlay & subtle woodblock vignette border
       this.drawPaperOverlay(ctx, W, H);
 
-      // 10. Super Art Banner during Super Freeze
+      // 10. Dramatic Cel-Shaded Super Art Cut-In Banner during Super Freeze
       if (game.superFreeze > 0 && game.superMove) {
-        this.drawSuperBanner(ctx, W, H, game.superCaster, game.superMove);
+        this.drawSuperBanner(ctx, W, H, game.superCaster, game.superMove, game.superFreeze, game.frame);
       }
 
       // 11. Arcade HUD (only during match / training)
@@ -120,99 +192,272 @@
       }
     }
 
-    drawDramaticBackdrop(ctx, W, H, bg, accent, fx, fy) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(-100, -100, W + 200, H + 200);
-      // Radial woodblock focus rays
+    // =========================================================================
+    //  DRAMATIC SUPER / KO MONOCHROME BACKDROP
+    // =========================================================================
+    drawDramaticBackdrop(ctx, W, H, bg, accent, fx, fy, frame, isKO) {
+      const cx = fx || W * 0.5;
+      const cy = fy || H * 0.46;
+
+      // Rich radial wash background
+      const bgGrad = ctx.createRadialGradient(cx, cy, 40, cx, cy, 860);
+      if (isKO) {
+        bgGrad.addColorStop(0, '#FFF8EA');
+        bgGrad.addColorStop(0.55, bg);
+        bgGrad.addColorStop(1, '#DFCBB0');
+      } else {
+        bgGrad.addColorStop(0, '#262120');
+        bgGrad.addColorStop(0.42, '#141214');
+        bgGrad.addColorStop(1, '#09090B');
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(-140, -140, W + 280, H + 280);
+
+      // Dynamic variable-width ukiyo-e focus speed rays
       ctx.save();
-      ctx.translate(fx || W * 0.5, fy || H * 0.45);
-      ctx.fillStyle = accent;
-      ctx.globalAlpha = 0.22;
-      for (let i = 0; i < 24; i++) {
-        const a = (i / 24) * Math.PI * 2;
+      ctx.translate(cx, cy);
+      const rotBase = (frame || 0) * (isKO ? 0.004 : 0.012);
+      const rayCount = 32;
+      for (let i = 0; i < rayCount; i++) {
+        const a = (i / rayCount) * Math.PI * 2 + rotBase;
+        const w = i % 3 === 0 ? 0.068 : i % 2 === 0 ? 0.036 : 0.018;
+        ctx.fillStyle = isKO
+          ? i % 4 === 0
+            ? '#141210'
+            : accent
+          : i % 3 === 0
+          ? '#E8B84B'
+          : accent;
+        ctx.globalAlpha = isKO
+          ? i % 4 === 0
+            ? 0.13
+            : 0.24
+          : i % 3 === 0
+          ? 0.28
+          : 0.18;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a) * 1400, Math.sin(a) * 1400);
-        ctx.lineTo(Math.cos(a + 0.06) * 1400, Math.sin(a + 0.06) * 1400);
+        ctx.moveTo(Math.cos(a) * 48, Math.sin(a) * 48);
+        ctx.lineTo(Math.cos(a - w * 0.5) * 1480, Math.sin(a - w * 0.5) * 1480);
+        ctx.lineTo(Math.cos(a + w * 0.5) * 1480, Math.sin(a + w * 0.5) * 1480);
         ctx.closePath();
         ctx.fill();
       }
+
+      // Dramatic glowing vortex ring around focal point
+      ctx.globalAlpha = isKO ? 0.32 : 0.42;
+      ctx.strokeStyle = isKO ? '#C82820' : '#E8B84B';
+      ctx.lineWidth = isKO ? 10 : 7;
+      ctx.beginPath();
+      ctx.arc(0, 0, isKO ? 175 : 152, rotBase * 2, rotBase * 2 + Math.PI * 1.55);
+      ctx.stroke();
+
+      ctx.strokeStyle = isKO ? '#141210' : '#FFF4D2';
+      ctx.lineWidth = 3;
+      ctx.globalAlpha = 0.55;
+      ctx.beginPath();
+      ctx.arc(0, 0, isKO ? 215 : 185, -rotBase * 3, -rotBase * 3 + Math.PI * 1.15);
+      ctx.stroke();
       ctx.restore();
 
-      // Ground ink horizon line
-      ctx.fillStyle = '#141210';
-      ctx.fillRect(-100, IB.CONFIG.GROUND_Y, W + 200, H - IB.CONFIG.GROUND_Y + 120);
+      // Ground ink horizon band with glowing top trim
+      ctx.fillStyle = '#12100F';
+      ctx.fillRect(-140, IB.CONFIG.GROUND_Y, W + 280, H - IB.CONFIG.GROUND_Y + 140);
+      ctx.fillStyle = isKO ? '#C82820' : '#E8B84B';
+      ctx.fillRect(-140, IB.CONFIG.GROUND_Y - 2, W + 280, 4);
     }
 
+    // =========================================================================
+    //  ATMOSPHERIC MULTI-LAYER STAGES (3 STAGES, ZERO EMPTY SKY)
+    // =========================================================================
     drawStage(ctx, stage, frame, camOffset) {
       const W = IB.CONFIG.STAGE_W;
       const H = IB.CONFIG.STAGE_H;
       const gy = IB.CONFIG.GROUND_Y;
 
-      // Sky gradient
-      const sky = ctx.createLinearGradient(0, 0, 0, gy);
-      sky.addColorStop(0, stage.skyTop);
-      sky.addColorStop(1, stage.skyBottom);
+      // 1. Multi-stop atmospheric woodblock sky gradient
+      const sky = ctx.createLinearGradient(0, -40, 0, gy);
+      if (stage.id === 'torii') {
+        sky.addColorStop(0, '#D4B992');
+        sky.addColorStop(0.32, stage.skyTop);
+        sky.addColorStop(0.76, stage.skyBottom);
+        sky.addColorStop(1, '#F6DEC0');
+      } else if (stage.id === 'bamboo') {
+        sky.addColorStop(0, '#9FB4A2');
+        sky.addColorStop(0.35, stage.skyTop);
+        sky.addColorStop(0.78, stage.skyBottom);
+        sky.addColorStop(1, '#DCE5D7');
+      } else {
+        sky.addColorStop(0, '#8C8886');
+        sky.addColorStop(0.35, stage.skyTop);
+        sky.addColorStop(0.75, '#DDD1C3');
+        sky.addColorStop(1, '#D8B09A');
+      }
       ctx.fillStyle = sky;
-      ctx.fillRect(-120, -120, W + 240, gy + 140);
+      ctx.fillRect(-140, -140, W + 280, gy + 160);
 
-      // Woodblock Sun / Moon disk
-      const sunX = W * 0.5 - camOffset * 0.12;
-      const sunY = stage.id === 'bamboo' ? 175 : 210;
-      const sunR = stage.id === 'torii' ? 128 : 98;
+      // Subtle ukiyo-e bokashi top-sky ink wash band (eliminates blank sky edge)
+      const bokashi = ctx.createLinearGradient(0, -20, 0, 170);
+      bokashi.addColorStop(
+        0,
+        stage.id === 'torii'
+          ? 'rgba(148, 62, 42, 0.22)'
+          : stage.id === 'bamboo'
+          ? 'rgba(34, 58, 46, 0.26)'
+          : 'rgba(36, 30, 32, 0.34)'
+      );
+      bokashi.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bokashi;
+      ctx.fillRect(-140, -40, W + 280, 210);
+
+      // 2. Woodblock Sun / Moon disk with volumetric glow & light shafts
+      const sunX = W * 0.5 - camOffset * 0.1;
+      const sunY = stage.id === 'bamboo' ? 172 : stage.id === 'volcano' ? 196 : 206;
+      const sunR = stage.id === 'torii' ? 132 : stage.id === 'bamboo' ? 104 : 102;
+
       ctx.save();
-      ctx.fillStyle = stage.sunColor;
-      ctx.globalAlpha = stage.id === 'bamboo' ? 0.92 : 0.86;
+      // Soft atmospheric corona glow
+      const glow = ctx.createRadialGradient(sunX, sunY, sunR * 0.4, sunX, sunY, sunR * 2.8);
+      glow.addColorStop(
+        0,
+        stage.id === 'bamboo'
+          ? 'rgba(255, 252, 236, 0.52)'
+          : stage.id === 'volcano'
+          ? 'rgba(220, 86, 48, 0.38)'
+          : 'rgba(224, 96, 56, 0.34)'
+      );
+      glow.addColorStop(1, 'rgba(255, 240, 210, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR * 2.8, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Volumetric angled light shafts (adds rich depth across upper sky)
+      ctx.globalAlpha = stage.id === 'bamboo' ? 0.12 : 0.085;
+      ctx.fillStyle = stage.id === 'volcano' ? '#F3A876' : '#FFF8E2';
+      for (let r = -2; r <= 2; r++) {
+        const rx = sunX + r * 145;
+        ctx.beginPath();
+        ctx.moveTo(sunX + r * 32, sunY - 20);
+        ctx.lineTo(rx - 38, gy);
+        ctx.lineTo(rx + 46, gy);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Core celestial disk with cel-wash gradient
+      const diskGrad = ctx.createRadialGradient(sunX - sunR * 0.2, sunY - sunR * 0.2, 10, sunX, sunY, sunR);
+      if (stage.id === 'bamboo') {
+        diskGrad.addColorStop(0, '#FFFEF6');
+        diskGrad.addColorStop(0.78, '#F6F0DC');
+        diskGrad.addColorStop(1, '#E2DFC8');
+      } else if (stage.id === 'volcano') {
+        diskGrad.addColorStop(0, '#E05A38');
+        diskGrad.addColorStop(0.72, stage.sunColor);
+        diskGrad.addColorStop(1, '#7D2016');
+      } else {
+        diskGrad.addColorStop(0, '#E24533');
+        diskGrad.addColorStop(0.75, stage.sunColor);
+        diskGrad.addColorStop(1, '#981D16');
+      }
+      ctx.globalAlpha = stage.id === 'bamboo' ? 0.96 : 0.9;
+      ctx.fillStyle = diskGrad;
       ctx.beginPath();
       ctx.arc(sunX, sunY, sunR, 0, Math.PI * 2);
       ctx.fill();
-      // Subtle ink halo ring
+
+      // Subtle moon crater ink-wash on Bamboo stage
+      if (stage.id === 'bamboo') {
+        ctx.globalAlpha = 0.08;
+        ctx.fillStyle = '#6C7A68';
+        ctx.beginPath();
+        ctx.arc(sunX - 24, sunY - 12, 26, 0, Math.PI * 2);
+        ctx.arc(sunX + 28, sunY + 18, 22, 0, Math.PI * 2);
+        ctx.arc(sunX + 8, sunY - 32, 15, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Concentric woodblock halo rings
       ctx.strokeStyle = stage.sunColor;
-      ctx.globalAlpha = 0.18;
-      ctx.lineWidth = 10;
+      ctx.globalAlpha = 0.22;
+      ctx.lineWidth = 6;
       ctx.beginPath();
-      ctx.arc(sunX, sunY, sunR + 14, 0, Math.PI * 2);
+      ctx.arc(sunX, sunY, sunR + 13, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.1;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, sunR + 26, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
 
-      // Sumi-e woodblock cloud ribbons drifting across upper sky
+      // 3. Sculpted traditional kumogata woodblock cloud banks + distant cranes
       this.drawSkyClouds(ctx, stage, frame, camOffset);
 
-      // Distant sumi-e mountain ridge (parallax 0.22)
+      // 4. Far sumi-e mountain ridge with ink-wash gradient (parallax 0.18)
       ctx.save();
-      ctx.translate(-camOffset * 0.22, 0);
-      ctx.fillStyle = stage.mountainFar;
+      ctx.translate(-camOffset * 0.18, 0);
+      const farGrad = ctx.createLinearGradient(0, 210, 0, gy);
+      farGrad.addColorStop(0, shadeHex(stage.mountainFar, -0.14));
+      farGrad.addColorStop(0.72, stage.mountainFar);
+      farGrad.addColorStop(1, stage.skyBottom);
+      ctx.fillStyle = farGrad;
       ctx.beginPath();
-      ctx.moveTo(-160, gy);
-      ctx.lineTo(40, 350);
-      ctx.lineTo(240, 420);
-      ctx.lineTo(450, 290);
-      ctx.lineTo(660, 410);
-      ctx.lineTo(890, 265);
-      ctx.lineTo(1110, 390);
-      ctx.lineTo(1420, 310);
-      ctx.lineTo(1460, gy);
+      ctx.moveTo(-180, gy);
+      ctx.quadraticCurveTo(-40, 325, 65, 342);
+      ctx.quadraticCurveTo(175, 395, 265, 398);
+      ctx.quadraticCurveTo(375, 280, 468, 268);
+      ctx.quadraticCurveTo(568, 368, 668, 386);
+      ctx.quadraticCurveTo(790, 245, 902, 242);
+      ctx.quadraticCurveTo(1015, 355, 1120, 372);
+      ctx.quadraticCurveTo(1265, 290, 1460, 305);
+      ctx.lineTo(1480, gy);
+      ctx.closePath();
+      ctx.fill();
+      // Subtle lit ridge highlight on mountains
+      ctx.strokeStyle = hexAlpha(getStageRimColor(stage, null), 0.24);
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      // 5. NEW MIDGROUND ARCHITECTURAL & LANDSCAPE LAYER (parallax 0.34)
+      this.drawStageMidground(ctx, stage, frame, camOffset);
+
+      // Soft valley mist separating midground from near hills
+      const midMist = ctx.createLinearGradient(0, gy - 230, 0, gy - 70);
+      midMist.addColorStop(0, 'rgba(244, 236, 220, 0)');
+      midMist.addColorStop(
+        1,
+        stage.id === 'volcano'
+          ? 'rgba(210, 198, 186, 0.26)'
+          : stage.id === 'bamboo'
+          ? 'rgba(228, 238, 224, 0.34)'
+          : 'rgba(248, 234, 212, 0.32)'
+      );
+      ctx.fillStyle = midMist;
+      ctx.fillRect(-140, gy - 230, W + 280, 165);
+
+      // 6. Near hills / foothills with ink-wash shading (parallax 0.46)
+      ctx.save();
+      ctx.translate(-camOffset * 0.46, 0);
+      const midGrad = ctx.createLinearGradient(0, 380, 0, gy);
+      midGrad.addColorStop(0, stage.mountainMid);
+      midGrad.addColorStop(0.85, shadeHex(stage.mountainMid, -0.22));
+      midGrad.addColorStop(1, shadeHex(stage.mountainMid, -0.35));
+      ctx.fillStyle = midGrad;
+      ctx.beginPath();
+      ctx.moveTo(-180, gy);
+      ctx.quadraticCurveTo(10, 425, 130, 434);
+      ctx.quadraticCurveTo(255, 488, 360, 482);
+      ctx.quadraticCurveTo(510, 404, 635, 412);
+      ctx.quadraticCurveTo(790, 476, 945, 466);
+      ctx.quadraticCurveTo(1110, 388, 1245, 396);
+      ctx.quadraticCurveTo(1375, 430, 1480, 422);
+      ctx.lineTo(1480, gy);
       ctx.closePath();
       ctx.fill();
       ctx.restore();
 
-      // Midground mountains / hills (parallax 0.45)
-      ctx.save();
-      ctx.translate(-camOffset * 0.45, 0);
-      ctx.fillStyle = stage.mountainMid;
-      ctx.beginPath();
-      ctx.moveTo(-160, gy);
-      ctx.lineTo(110, 440);
-      ctx.lineTo(340, 495);
-      ctx.lineTo(620, 415);
-      ctx.lineTo(940, 480);
-      ctx.lineTo(1220, 400);
-      ctx.lineTo(1460, gy);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-
-      // Stage-specific landmark architecture (parallax 0.72)
+      // 7. Stage-specific landmark architecture (parallax 0.28)
       ctx.save();
       ctx.translate(-camOffset * 0.28, 0);
       if (stage.id === 'torii') {
@@ -224,70 +469,363 @@
       }
       ctx.restore();
 
-      // Mist layer near floor
-      const mist = ctx.createLinearGradient(0, gy - 90, 0, gy + 10);
+      // 8. Low atmospheric mist veil near floor
+      const mist = ctx.createLinearGradient(0, gy - 95, 0, gy + 12);
       mist.addColorStop(0, 'rgba(244, 236, 220, 0)');
-      mist.addColorStop(1, 'rgba(244, 236, 220, 0.45)');
+      mist.addColorStop(
+        1,
+        stage.id === 'volcano'
+          ? 'rgba(218, 198, 184, 0.34)'
+          : stage.id === 'bamboo'
+          ? 'rgba(232, 240, 226, 0.44)'
+          : 'rgba(248, 236, 214, 0.46)'
+      );
       ctx.fillStyle = mist;
-      ctx.fillRect(-100, gy - 90, W + 200, 100);
+      ctx.fillRect(-120, gy - 95, W + 240, 108);
 
-      // Ambient drifting particles (leaves, fireflies, snow/embers)
-      this.drawAmbient(ctx);
+      // 9. Ambient drifting weather (maple leaves, moonlit rain & fireflies, snow flurries & volcanic embers)
+      this.drawAmbient(ctx, stage);
 
-      // Arena floor (bridge planks / temple stone / volcanic basalt)
+      // 10. Arena floor (bridge planks / courtyard stone / volcanic basalt)
       const floorGrad = ctx.createLinearGradient(0, gy, 0, H + 40);
       floorGrad.addColorStop(0, stage.groundTop);
+      floorGrad.addColorStop(0.55, shadeHex(stage.groundTop, -0.28));
       floorGrad.addColorStop(1, stage.groundBottom);
       ctx.fillStyle = floorGrad;
-      ctx.fillRect(-120, gy, W + 240, H - gy + 140);
+      ctx.fillRect(-140, gy, W + 280, H - gy + 140);
 
-      // Crisp sumi ink ground horizon stroke
+      // Subtle bounced celestial/fire reflection across arena center floor
+      const floorGlow = ctx.createRadialGradient(W * 0.5, gy + 10, 20, W * 0.5, gy + 36, 460);
+      floorGlow.addColorStop(
+        0,
+        stage.id === 'bamboo'
+          ? 'rgba(235, 248, 228, 0.14)'
+          : stage.id === 'volcano'
+          ? 'rgba(232, 112, 48, 0.16)'
+          : 'rgba(242, 178, 96, 0.15)'
+      );
+      floorGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = floorGlow;
+      ctx.fillRect(-100, gy, W + 200, H - gy + 40);
+
+      // Crisp sumi ink ground horizon stroke + rim edge
       ctx.fillStyle = '#141210';
-      ctx.fillRect(-120, gy - 3, W + 240, 6);
+      ctx.fillRect(-140, gy - 3, W + 280, 6);
+      ctx.fillStyle = hexAlpha(getStageRimColor(stage, null), 0.25);
+      ctx.fillRect(-140, gy + 3, W + 280, 2);
 
-      // Floor perspective planks / stone seams
+      // Floor perspective planks / stone seams + cross joints
       ctx.strokeStyle = 'rgba(242, 233, 216, 0.14)';
       ctx.lineWidth = 2;
       for (let x = 0; x <= W; x += 92) {
         ctx.beginPath();
-        ctx.moveTo(x, gy + 3);
-        ctx.lineTo(x + (x - W * 0.5) * 0.28, H + 40);
+        ctx.moveTo(x, gy + 4);
+        ctx.lineTo(x + (x - W * 0.5) * 0.3, H + 40);
         ctx.stroke();
       }
-      // Subtle stage boundary markers (left & right corners)
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.28)';
+      ctx.lineWidth = 1.6;
+      for (const fy of [gy + 26, gy + 60, gy + 98]) {
+        ctx.beginPath();
+        ctx.moveTo(-120, fy);
+        ctx.lineTo(W + 120, fy);
+        ctx.stroke();
+      }
+
+      // Stage corner markers
       ctx.fillStyle = '#C82820';
-      ctx.fillRect(IB.CONFIG.STAGE_LEFT - 18, gy - 12, 8, 12);
-      ctx.fillRect(IB.CONFIG.STAGE_RIGHT + 10, gy - 12, 8, 12);
+      ctx.fillRect(IB.CONFIG.STAGE_LEFT - 18, gy - 14, 8, 14);
+      ctx.fillRect(IB.CONFIG.STAGE_RIGHT + 10, gy - 14, 8, 14);
+      ctx.fillStyle = '#E8B84B';
+      ctx.fillRect(IB.CONFIG.STAGE_LEFT - 18, gy - 14, 8, 3);
+      ctx.fillRect(IB.CONFIG.STAGE_RIGHT + 10, gy - 14, 8, 3);
     }
 
+    // Traditional Japanese kumogata woodblock cloud banks + distant cranes
     drawSkyClouds(ctx, stage, frame, camOffset) {
       const W = IB.CONFIG.STAGE_W;
       ctx.save();
-      ctx.translate(-camOffset * 0.18, 0);
-      const drift = (frame * 0.18) % (W + 400);
-      const isDark = stage.id === 'volcano';
-      const cloudColor = isDark ? 'rgba(62, 58, 54, 0.28)' : 'rgba(255, 250, 240, 0.48)';
-      const strokeColor = isDark ? 'rgba(20, 18, 16, 0.22)' : 'rgba(130, 114, 92, 0.22)';
+      ctx.translate(-camOffset * 0.15, 0);
+      const drift = frame * 0.14;
+      const isVolcano = stage.id === 'volcano';
+      const isBamboo = stage.id === 'bamboo';
 
-      const bands = [
-        { x: 140, y: 122, w: 310, h: 24 },
-        { x: 760, y: 158, w: 360, h: 28 },
-        { x: 420, y: 242, w: 280, h: 20 },
-        { x: 1050, y: 110, w: 260, h: 22 },
+      const cloudFill = isVolcano
+        ? 'rgba(72, 66, 64, 0.38)'
+        : isBamboo
+        ? 'rgba(244, 249, 240, 0.52)'
+        : 'rgba(255, 246, 230, 0.56)';
+      const cloudShadow = isVolcano
+        ? 'rgba(28, 24, 24, 0.32)'
+        : isBamboo
+        ? 'rgba(84, 108, 92, 0.24)'
+        : 'rgba(168, 118, 86, 0.24)';
+      const cloudRim = isVolcano
+        ? 'rgba(242, 162, 118, 0.24)'
+        : 'rgba(255, 252, 242, 0.65)';
+
+      const banks = [
+        { x: 60, y: 118, w: 320, h: 30, speed: 0.35 },
+        { x: 760, y: 138, w: 380, h: 34, speed: 0.48 },
+        { x: 350, y: 215, w: 310, h: 24, speed: 0.28 },
+        { x: 1020, y: 98, w: 290, h: 26, speed: 0.52 },
+        { x: -120, y: 262, w: 280, h: 22, speed: 0.22 },
       ];
-      for (let i = 0; i < bands.length; i++) {
-        const b = bands[i];
-        const bx = ((b.x + drift * (0.4 + i * 0.15)) % (W + 420)) - 220;
-        ctx.fillStyle = cloudColor;
+
+      for (let i = 0; i < banks.length; i++) {
+        const b = banks[i];
+        const bx = ((b.x + drift * b.speed) % (W + 460)) - 230;
+        const by = b.y;
+        const bw = b.w;
+        const bh = b.h;
+
+        // Sculpted billowing kumogata cloud silhouette
         ctx.beginPath();
-        ctx.roundRect(bx, b.y, b.w, b.h, b.h * 0.5);
+        ctx.moveTo(bx + 14, by + bh);
+        ctx.quadraticCurveTo(bx - 6, by + bh * 0.55, bx + 22, by + bh * 0.42);
+        ctx.quadraticCurveTo(bx + bw * 0.18, by - bh * 0.35, bx + bw * 0.36, by + bh * 0.24);
+        ctx.quadraticCurveTo(bx + bw * 0.52, by - bh * 0.48, bx + bw * 0.72, by + bh * 0.18);
+        ctx.quadraticCurveTo(bx + bw * 0.88, by - bh * 0.12, bx + bw - 14, by + bh * 0.48);
+        ctx.quadraticCurveTo(bx + bw + 8, by + bh * 0.72, bx + bw - 12, by + bh);
+        ctx.closePath();
+
+        ctx.fillStyle = cloudFill;
         ctx.fill();
-        ctx.strokeStyle = strokeColor;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(bx + 18, b.y + b.h);
-        ctx.lineTo(bx + b.w - 18, b.y + b.h);
+
+        // Subtle sunlit upper rim
+        ctx.strokeStyle = cloudRim;
+        ctx.lineWidth = 1.4;
         ctx.stroke();
+
+        // Crisp flat woodblock base shadow bar
+        ctx.strokeStyle = cloudShadow;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(bx + 12, by + bh);
+        ctx.lineTo(bx + bw - 12, by + bh);
+        ctx.stroke();
+      }
+
+      // Distant drifting silhouette cranes on Torii stage
+      if (stage.id === 'torii') {
+        ctx.strokeStyle = 'rgba(42, 32, 28, 0.46)';
+        ctx.lineWidth = 2;
+        const birds = [
+          { x: 250, y: 150, s: 1.0, p: 0 },
+          { x: 288, y: 164, s: 0.82, p: 1.4 },
+          { x: 318, y: 146, s: 0.72, p: 2.5 },
+          { x: 960, y: 178, s: 0.85, p: 0.8 },
+          { x: 992, y: 168, s: 0.68, p: 2.1 },
+        ];
+        for (const bd of birds) {
+          const bx = ((bd.x + frame * 0.22) % (W + 160)) - 80;
+          const flap = Math.sin(frame * 0.08 + bd.p) * 4 * bd.s;
+          ctx.beginPath();
+          ctx.moveTo(bx - 12 * bd.s, bd.y + flap);
+          ctx.quadraticCurveTo(bx - 5 * bd.s, bd.y - 5 * bd.s, bx, bd.y);
+          ctx.quadraticCurveTo(bx + 5 * bd.s, bd.y - 5 * bd.s, bx + 12 * bd.s, bd.y + flap);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    // NEW Midground Layer for all 3 stages: adds architectural/natural depth and removes empty sky
+    drawStageMidground(ctx, stage, frame, camOffset) {
+      const W = IB.CONFIG.STAGE_W;
+      const gy = IB.CONFIG.GROUND_Y;
+      ctx.save();
+      ctx.translate(-camOffset * 0.34, 0);
+
+      if (stage.id === 'torii') {
+        // Distant 4-tier hillside wooden Pagoda (Goju-no-to) on left ridge
+        const px = 215;
+        const baseY = 445;
+        ctx.fillStyle = 'rgba(84, 68, 58, 0.62)';
+        // Spire (sorin)
+        ctx.fillRect(px - 2, baseY - 216, 4, 46);
+        for (let t = 0; t < 4; t++) {
+          const ty = baseY - 36 - t * 36;
+          const rw = 66 - t * 10;
+          const bw = rw * 0.56;
+          // Story wall
+          ctx.fillRect(px - bw * 0.5, ty, bw, 28);
+          // Upturned eaves roof
+          ctx.beginPath();
+          ctx.moveTo(px - rw * 0.65, ty + 4);
+          ctx.quadraticCurveTo(px, ty - 14, px + rw * 0.65, ty + 4);
+          ctx.lineTo(px + rw * 0.48, ty + 11);
+          ctx.lineTo(px - rw * 0.48, ty + 11);
+          ctx.closePath();
+          ctx.fill();
+        }
+        // Warm glowing pagoda lantern windows
+        ctx.fillStyle = 'rgba(244, 198, 105, 0.48)';
+        for (let t = 0; t < 3; t++) {
+          ctx.fillRect(px - 3, baseY - 24 - t * 36, 6, 8);
+        }
+
+        // Distant hillside autumn maple & cedar grove silhouettes (both flanks)
+        const trees = [
+          { x: 60, y: 446, w: 34, h: 78, c: 'rgba(116, 44, 34, 0.42)' },
+          { x: 112, y: 440, w: 42, h: 92, c: 'rgba(88, 72, 60, 0.48)' },
+          { x: 300, y: 454, w: 36, h: 74, c: 'rgba(128, 42, 32, 0.4)' },
+          { x: 965, y: 446, w: 44, h: 86, c: 'rgba(118, 42, 34, 0.42)' },
+          { x: 1045, y: 432, w: 48, h: 98, c: 'rgba(84, 70, 58, 0.52)' },
+          { x: 1140, y: 440, w: 40, h: 84, c: 'rgba(132, 46, 34, 0.44)' },
+        ];
+        for (const tr of trees) {
+          ctx.fillStyle = tr.c;
+          ctx.beginPath();
+          ctx.moveTo(tr.x, tr.y - tr.h);
+          ctx.quadraticCurveTo(tr.x + tr.w, tr.y - tr.h * 0.45, tr.x + tr.w * 0.7, tr.y);
+          ctx.lineTo(tr.x - tr.w * 0.7, tr.y);
+          ctx.quadraticCurveTo(tr.x - tr.w, tr.y - tr.h * 0.45, tr.x, tr.y - tr.h);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        // Distant secondary mini-torii on right hill for scenic pilgrimage perspective
+        const tx = 1075;
+        const ty = 428;
+        ctx.fillStyle = 'rgba(156, 44, 34, 0.48)';
+        ctx.fillRect(tx - 26, ty - 62, 6, 62);
+        ctx.fillRect(tx + 20, ty - 62, 6, 62);
+        ctx.fillRect(tx - 38, ty - 64, 76, 8);
+        ctx.fillRect(tx - 32, ty - 50, 64, 5);
+      } else if (stage.id === 'bamboo') {
+        // Distant Moonlight Temple Pavilion silhouette nestled in left mist valley
+        const px = 265;
+        const py = 445;
+        ctx.fillStyle = 'rgba(58, 76, 64, 0.54)';
+        ctx.fillRect(px - 68, py - 52, 136, 52);
+        // Sweeping curved irimoya roof
+        ctx.beginPath();
+        ctx.moveTo(px - 104, py - 50);
+        ctx.quadraticCurveTo(px, py - 98, px + 104, py - 50);
+        ctx.lineTo(px + 86, py - 38);
+        ctx.lineTo(px - 86, py - 38);
+        ctx.closePath();
+        ctx.fill();
+        // Warm shoji screen windows
+        ctx.fillStyle = 'rgba(248, 224, 156, 0.42)';
+        for (let wx = -44; wx <= 36; wx += 24) {
+          ctx.fillRect(px + wx, py - 34, 14, 22);
+        }
+
+        // Dense mist-veiled mid-distance bamboo grove filling upper-mid sky!
+        const midStalks = [
+          42, 86, 128, 178, 232, 342, 396, 456, 522, 760, 822, 886, 938, 1002, 1068, 1138, 1210, 1255,
+        ];
+        for (let i = 0; i < midStalks.length; i++) {
+          const sx = midStalks[i];
+          const sway = Math.sin(frame * 0.018 + i * 0.9) * 8;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(62, 84, 68, 0.34)' : 'rgba(84, 106, 88, 0.25)';
+          ctx.lineWidth = i % 3 === 0 ? 7 : 4.5;
+          ctx.beginPath();
+          ctx.moveTo(sx, gy);
+          ctx.quadraticCurveTo(sx + sway * 0.45, gy - 260, sx + sway, 15);
+          ctx.stroke();
+
+          // Soft mid-distance bamboo canopy sprigs drooping organically across upper sky
+          if (i % 3 === 0) {
+            ctx.fillStyle = 'rgba(48, 72, 54, 0.24)';
+            const ly = 96 + (i % 4) * 34;
+            const lx = sx + sway * 0.85;
+            const dir = i % 2 === 0 ? 1 : -1;
+            ctx.strokeStyle = 'rgba(48, 72, 54, 0.26)';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly);
+            ctx.quadraticCurveTo(lx + dir * 24, ly + 8, lx + dir * 44, ly + 22);
+            ctx.stroke();
+            for (let k = 0; k < 4; k++) {
+              ctx.save();
+              ctx.translate(lx + dir * (12 + k * 9), ly + k * 5);
+              ctx.rotate(dir * (0.35 + k * 0.14));
+              ctx.beginPath();
+              ctx.moveTo(0, 0);
+              ctx.quadraticCurveTo(dir * 12, -3.2, dir * 24, 0);
+              ctx.quadraticCurveTo(dir * 12, 2.8, 0, 0);
+              ctx.closePath();
+              ctx.fill();
+              ctx.restore();
+            }
+          }
+        }
+      } else {
+        // Ash & Snow Shrine: Towering volcanic caldera peak with snow streaks, lava vein & rising ash plume
+        const vx = W * 0.5 + 35;
+        const vTop = 188;
+
+        // Drifting dark volcanic ash plume rising into upper sky
+        ctx.save();
+        for (let i = 0; i < 6; i++) {
+          const px = vx + i * 36 + Math.sin(frame * 0.015 + i) * 14;
+          const py = vTop - 22 - i * 26;
+          ctx.fillStyle = `rgba(48, 44, 44, ${0.22 - i * 0.025})`;
+          ctx.beginPath();
+          ctx.ellipse(px, py, 56 + i * 16, 22 + i * 5, -0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
+
+        // Main caldera cone silhouette
+        const vGrad = ctx.createLinearGradient(vx, vTop, vx, gy);
+        vGrad.addColorStop(0, '#3C3636');
+        vGrad.addColorStop(0.65, '#4F4946');
+        vGrad.addColorStop(1, '#78716C');
+        ctx.fillStyle = vGrad;
+        ctx.beginPath();
+        ctx.moveTo(vx - 380, gy);
+        ctx.quadraticCurveTo(vx - 140, 320, vx - 56, vTop);
+        ctx.lineTo(vx + 48, vTop + 6);
+        ctx.quadraticCurveTo(vx + 150, 325, vx + 410, gy);
+        ctx.closePath();
+        ctx.fill();
+
+        // Snow streaks clinging to volcano slopes
+        ctx.fillStyle = 'rgba(242, 238, 230, 0.55)';
+        ctx.beginPath();
+        ctx.moveTo(vx - 54, vTop + 2);
+        ctx.lineTo(vx - 135, 315);
+        ctx.lineTo(vx - 88, 295);
+        ctx.lineTo(vx - 46, 338);
+        ctx.lineTo(vx - 18, 255);
+        ctx.lineTo(vx + 22, 324);
+        ctx.lineTo(vx + 56, 286);
+        ctx.lineTo(vx + 128, 322);
+        ctx.lineTo(vx + 46, vTop + 8);
+        ctx.closePath();
+        ctx.fill();
+
+        // Subtle glowing crimson magma vein pulsing inside caldera notch
+        const lavaPulse = 0.55 + Math.sin(frame * 0.06) * 0.25;
+        ctx.strokeStyle = `rgba(232, 74, 34, ${lavaPulse})`;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(vx - 8, vTop + 10);
+        ctx.lineTo(vx + 6, vTop + 62);
+        ctx.lineTo(vx - 12, vTop + 115);
+        ctx.stroke();
+
+        // Snow-dusted ancient shrine cedars lining the distant ridge
+        for (const cx of [120, 210, 310, 995, 1085, 1175]) {
+          ctx.fillStyle = 'rgba(42, 40, 38, 0.55)';
+          ctx.beginPath();
+          ctx.moveTo(cx, 355);
+          ctx.lineTo(cx + 34, 468);
+          ctx.lineTo(cx - 34, 468);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = 'rgba(242, 238, 228, 0.45)';
+          ctx.beginPath();
+          ctx.moveTo(cx, 355);
+          ctx.lineTo(cx + 16, 396);
+          ctx.lineTo(cx - 16, 396);
+          ctx.closePath();
+          ctx.fill();
+        }
       }
       ctx.restore();
     }
@@ -299,327 +837,664 @@
       const sway = Math.sin(frame * 0.025) * 6;
 
       ctx.save();
-      // Stronger parallax for near-camera silhouettes
       ctx.translate(-camOffset * 1.24, 0);
 
       if (stage.id === 'torii') {
-        // Upper-left & upper-right overhanging gnarled maple boughs (positioned cleanly below HUD name labels!)
-        ctx.strokeStyle = '#181412';
+        // Gnarled dark ink maple boughs framing sides cleanly below HUD labels
+        ctx.strokeStyle = '#181311';
         ctx.lineCap = 'round';
-        ctx.lineWidth = 13;
+        ctx.lineWidth = 12;
         ctx.beginPath();
         ctx.moveTo(-70, 146);
-        ctx.quadraticCurveTo(85, 174 + sway * 0.3, 230, 214 + sway * 0.5);
-        ctx.moveTo(75, 170);
-        ctx.quadraticCurveTo(145, 142, 208, 160 + sway * 0.4);
+        ctx.quadraticCurveTo(80, 174 + sway * 0.3, 225, 212 + sway * 0.5);
+        ctx.moveTo(68, 168);
+        ctx.quadraticCurveTo(140, 142, 204, 158 + sway * 0.4);
         ctx.stroke();
 
         ctx.lineWidth = 11;
         ctx.beginPath();
-        ctx.moveTo(W + 70, 152);
-        ctx.quadraticCurveTo(W - 95, 182 - sway * 0.3, W - 240, 220 - sway * 0.5);
-        ctx.moveTo(W - 85, 176);
-        ctx.quadraticCurveTo(W - 155, 148, W - 220, 168 - sway * 0.4);
+        ctx.moveTo(W + 70, 150);
+        ctx.quadraticCurveTo(W - 92, 180 - sway * 0.3, W - 235, 218 - sway * 0.5);
+        ctx.moveTo(W - 82, 174);
+        ctx.quadraticCurveTo(W - 150, 146, W - 214, 166 - sway * 0.4);
         ctx.stroke();
 
-        // Layered crimson & sumi maple foliage clusters
-        const mapleClusters = [
-          { x: 42, y: 168, r: 40, c: '#7D1914' },
-          { x: 122, y: 192, r: 32, c: '#A8221A' },
-          { x: 194, y: 210, r: 24, c: '#C82820' },
-          { x: 172, y: 158, r: 22, c: '#1E1816' },
-          { x: W - 42, y: 174, r: 42, c: '#7D1914' },
-          { x: W - 126, y: 196, r: 34, c: '#A8221A' },
-          { x: W - 204, y: 214, r: 24, c: '#C82820' },
-          { x: W - 178, y: 164, r: 22, c: '#1E1816' },
+        // Detailed multi-lobe autumn maple leaf sprays (no plain circles!)
+        const mapleSprays = [
+          { x: 26, y: 162, s: 1.25, c: '#6E1512' },
+          { x: 76, y: 174, s: 1.1, c: '#9B1E18' },
+          { x: 132, y: 192, s: 0.95, c: '#C82820' },
+          { x: 186, y: 206, s: 0.8, c: '#DE5824' },
+          { x: 162, y: 156, s: 0.85, c: '#261816' },
+          { x: 196, y: 162, s: 0.72, c: '#E0882C' },
+          { x: W - 26, y: 168, s: 1.28, c: '#6E1512' },
+          { x: W - 82, y: 180, s: 1.12, c: '#9B1E18' },
+          { x: W - 140, y: 196, s: 0.96, c: '#C82820' },
+          { x: W - 196, y: 212, s: 0.8, c: '#DE5824' },
+          { x: W - 168, y: 162, s: 0.84, c: '#261816' },
+          { x: W - 204, y: 168, s: 0.7, c: '#E0882C' },
         ];
-        for (const cl of mapleClusters) {
-          ctx.fillStyle = cl.c;
-          ctx.globalAlpha = 0.86;
-          ctx.beginPath();
-          ctx.arc(cl.x + sway * 0.35, cl.y + sway * 0.2, cl.r, 0, Math.PI * 2);
-          ctx.arc(cl.x + cl.r * 0.55 + sway * 0.35, cl.y - cl.r * 0.2, cl.r * 0.68, 0, Math.PI * 2);
-          ctx.arc(cl.x - cl.r * 0.45 + sway * 0.35, cl.y + cl.r * 0.18, cl.r * 0.62, 0, Math.PI * 2);
-          ctx.fill();
+        for (let i = 0; i < mapleSprays.length; i++) {
+          const sp = mapleSprays[i];
+          const sx = sp.x + sway * (i < 6 ? 0.35 : -0.35);
+          const sy = sp.y + sway * 0.18;
+          for (let k = 0; k < 5; k++) {
+            const ang = (k / 5) * Math.PI * 2 + i * 0.7;
+            const ox = Math.cos(ang) * 16 * sp.s;
+            const oy = Math.sin(ang) * 11 * sp.s;
+            this.drawMapleLeafShape(ctx, sx + ox, sy + oy, 18 * sp.s, ang + sway * 0.012, sp.c);
+          }
         }
-        ctx.globalAlpha = 1;
 
-        // Near-camera dark bridge corner posts at bottom edges
+        // Near-camera dark lacquered bridge corner posts with brass giboshi caps
         ctx.fillStyle = '#14110F';
-        ctx.fillRect(-36, gy + 18, 56, H - gy + 20);
-        ctx.fillRect(W - 20, gy + 18, 56, H - gy + 20);
-        ctx.fillStyle = '#C9963B';
-        ctx.fillRect(-40, gy + 14, 64, 10);
-        ctx.fillRect(W - 24, gy + 14, 64, 10);
+        ctx.fillRect(-36, gy + 16, 56, H - gy + 24);
+        ctx.fillRect(W - 20, gy + 16, 56, H - gy + 24);
+        const brassGrad = ctx.createLinearGradient(0, gy + 8, 0, gy + 24);
+        brassGrad.addColorStop(0, '#F4D58D');
+        brassGrad.addColorStop(1, '#9E7024');
+        ctx.fillStyle = brassGrad;
+        ctx.fillRect(-40, gy + 12, 64, 10);
+        ctx.fillRect(W - 24, gy + 12, 64, 10);
       } else if (stage.id === 'bamboo') {
-        // Overarching silhouetted temple eave + bamboo leaf fronds framing side corners below HUD
-        ctx.fillStyle = '#151D17';
+        // Curved temple eave silhouettes with tile rib accents below HUD
+        ctx.fillStyle = '#141C16';
         ctx.beginPath();
-        ctx.moveTo(-60, 128);
-        ctx.quadraticCurveTo(95, 146, 225, 166);
+        ctx.moveTo(-64, 126);
+        ctx.quadraticCurveTo(88, 144, 224, 166);
         ctx.lineTo(208, 180);
-        ctx.quadraticCurveTo(82, 164, -60, 156);
+        ctx.quadraticCurveTo(78, 164, -64, 158);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = 'rgba(215, 236, 212, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
+        ctx.fillStyle = '#141C16';
         ctx.beginPath();
-        ctx.moveTo(W + 60, 128);
-        ctx.quadraticCurveTo(W - 95, 146, W - 225, 166);
+        ctx.moveTo(W + 64, 126);
+        ctx.quadraticCurveTo(W - 88, 144, W - 224, 166);
         ctx.lineTo(W - 208, 180);
-        ctx.quadraticCurveTo(W - 82, 164, W + 60, 156);
+        ctx.quadraticCurveTo(W - 78, 164, W + 64, 158);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = 'rgba(215, 236, 212, 0.22)';
+        ctx.stroke();
 
-        // Foreground close bamboo stalks on extreme edges
-        const fgStalks = [-10, 26, W - 26, W + 10];
+        // Foreground extreme-edge shaded bamboo stalks
+        const fgStalks = [-12, 24, W - 24, W + 12];
         for (let i = 0; i < fgStalks.length; i++) {
           const sx = fgStalks[i];
-          ctx.strokeStyle = '#131A14';
-          ctx.lineWidth = i === 0 || i === 3 ? 22 : 14;
+          ctx.strokeStyle = '#121913';
+          ctx.lineWidth = i === 0 || i === 3 ? 22 : 13;
           ctx.beginPath();
           ctx.moveTo(sx, H + 30);
-          ctx.quadraticCurveTo(sx + sway * 0.6, H * 0.5, sx + sway * 1.1, 40);
+          ctx.quadraticCurveTo(sx + sway * 0.55, H * 0.5, sx + sway, 40);
+          ctx.stroke();
+          // Moonlight rim on inner edge of bamboo stalk
+          ctx.strokeStyle = 'rgba(216, 238, 214, 0.22)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(sx + (i < 2 ? 6 : -6), H + 20);
+          ctx.quadraticCurveTo(sx + (i < 2 ? 6 : -6) + sway * 0.55, H * 0.5, sx + (i < 2 ? 6 : -6) + sway, 48);
           ctx.stroke();
         }
-        // Sweeping bamboo leaf tufts
+
+        // Graceful slender lanceolate bamboo leaf sprays (sharp pointed tips!)
         const leafAnchors = [
-          { x: 42, y: 196, dir: 1 },
-          { x: 64, y: 272, dir: 1 },
-          { x: W - 42, y: 204, dir: -1 },
-          { x: W - 64, y: 280, dir: -1 },
+          { x: 30, y: 192, dir: 1 },
+          { x: 46, y: 264, dir: 1 },
+          { x: 24, y: 344, dir: 1 },
+          { x: W - 30, y: 198, dir: -1 },
+          { x: W - 46, y: 270, dir: -1 },
+          { x: W - 24, y: 350, dir: -1 },
         ];
-        ctx.fillStyle = '#1B281E';
         for (const la of leafAnchors) {
-          for (let k = -1; k <= 2; k++) {
+          for (let k = -2; k <= 2; k++) {
+            const ang = la.dir * (0.28 + k * 0.22) + sway * 0.012;
+            const len = 62 - Math.abs(k) * 8;
             ctx.save();
-            ctx.translate(la.x + sway * 0.5, la.y);
-            ctx.rotate(la.dir * (0.25 + k * 0.24) + sway * 0.012);
+            ctx.translate(la.x + sway * 0.45, la.y);
+            ctx.rotate(ang);
+            ctx.fillStyle = k % 2 === 0 ? '#18241A' : '#243828';
             ctx.beginPath();
-            ctx.ellipse(la.dir * 38, 0, 42, 6, 0, 0, Math.PI * 2);
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(la.dir * len * 0.45, -6.5, la.dir * len, 0);
+            ctx.quadraticCurveTo(la.dir * len * 0.45, 5.5, 0, 0);
+            ctx.closePath();
             ctx.fill();
             ctx.restore();
           }
         }
       } else {
-        // Ash & Snow Shrine: gnarled snow-dusted shrine pine boughs & dark volcanic rock foreground corners
-        ctx.strokeStyle = '#161413';
+        // Ash & Snow Shrine: gnarled snow-draped ukiyo-e pine boughs (matsu) & faceted basalt rocks
+        ctx.strokeStyle = '#151312';
         ctx.lineCap = 'round';
-        ctx.lineWidth = 14;
+        ctx.lineWidth = 12;
         ctx.beginPath();
-        ctx.moveTo(-70, 152);
-        ctx.quadraticCurveTo(85, 176 + sway * 0.25, 225, 194 + sway * 0.4);
-        ctx.moveTo(W + 70, 152);
-        ctx.quadraticCurveTo(W - 85, 176 - sway * 0.25, W - 225, 194 - sway * 0.4);
+        ctx.moveTo(-72, 150);
+        ctx.quadraticCurveTo(64, 168 + sway * 0.25, 214, 190 + sway * 0.4);
+        ctx.moveTo(58, 166);
+        ctx.quadraticCurveTo(118, 146, 178, 152 + sway * 0.3);
+        ctx.moveTo(W + 72, 150);
+        ctx.quadraticCurveTo(W - 64, 168 - sway * 0.25, W - 214, 190 - sway * 0.4);
+        ctx.moveTo(W - 58, 166);
+        ctx.quadraticCurveTo(W - 118, 146, W - 178, 152 - sway * 0.3);
         ctx.stroke();
 
-        // Pine needle pads with crisp snow crust on top
-        const pads = [
-          { x: 62, y: 168, rx: 62, ry: 20 },
-          { x: 170, y: 188, rx: 46, ry: 16 },
-          { x: W - 62, y: 168, rx: 62, ry: 20 },
-          { x: W - 170, y: 188, rx: 46, ry: 16 },
-        ];
-        for (const p of pads) {
-          ctx.fillStyle = '#1A1A18';
-          ctx.beginPath();
-          ctx.ellipse(p.x + sway * 0.25, p.y, p.rx, p.ry, 0, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.fillStyle = '#EFECE4';
-          ctx.beginPath();
-          ctx.ellipse(p.x + sway * 0.25, p.y - p.ry * 0.48, p.rx * 0.82, p.ry * 0.42, 0, Math.PI, Math.PI * 2);
-          ctx.fill();
-        }
+        // Scalloped woodblock pine-needle fans with crisp irregular snow caps
+        const drawPineCluster = (cx, cy, scale) => {
+          const offsets = [
+            { dx: -28, dy: 4, r: 22 },
+            { dx: -6, dy: -6, r: 26 },
+            { dx: 18, dy: -2, r: 24 },
+            { dx: 36, dy: 6, r: 18 },
+          ];
+          ctx.fillStyle = '#171C19';
+          for (const o of offsets) {
+            ctx.beginPath();
+            ctx.arc(cx + o.dx * scale, cy + o.dy * scale, o.r * scale, Math.PI * 0.92, Math.PI * 2.08);
+            ctx.lineTo(cx + o.dx * scale, cy + (o.dy + 9) * scale);
+            ctx.closePath();
+            ctx.fill();
+          }
+          // Pine needle spikes radiating along bottom
+          ctx.strokeStyle = '#141916';
+          ctx.lineWidth = 2.2;
+          for (let n = -36; n <= 38; n += 10) {
+            ctx.beginPath();
+            ctx.moveTo(cx + n * scale, cy + 4 * scale);
+            ctx.lineTo(cx + (n + (n % 20 === 0 ? -4 : 4)) * scale, cy + 16 * scale);
+            ctx.stroke();
+          }
+          // Irregular cel-shaded snow drift resting along upper crown
+          ctx.fillStyle = '#F3EFE6';
+          for (const o of offsets) {
+            ctx.beginPath();
+            ctx.arc(cx + o.dx * scale, cy + (o.dy - 3) * scale, o.r * 0.78 * scale, Math.PI * 1.05, Math.PI * 1.95);
+            ctx.closePath();
+            ctx.fill();
+          }
+        };
+        drawPineCluster(46 + sway * 0.25, 162, 1.12);
+        drawPineCluster(152 + sway * 0.35, 182, 0.88);
+        drawPineCluster(146 + sway * 0.3, 146, 0.72);
+        drawPineCluster(W - 46 - sway * 0.25, 162, 1.12);
+        drawPineCluster(W - 152 - sway * 0.35, 182, 0.88);
+        drawPineCluster(W - 146 - sway * 0.3, 146, 0.72);
 
-        // Foreground basalt rock outcrops at bottom corners
-        ctx.fillStyle = '#11100F';
+        // Faceted foreground basalt rock outcrops with ember rim light
+        ctx.fillStyle = '#111010';
         ctx.beginPath();
         ctx.moveTo(-80, H + 40);
-        ctx.lineTo(-40, gy + 24);
-        ctx.lineTo(48, gy + 44);
-        ctx.lineTo(95, H + 40);
+        ctx.lineTo(-40, gy + 22);
+        ctx.lineTo(18, gy + 30);
+        ctx.lineTo(54, gy + 48);
+        ctx.lineTo(98, H + 40);
         ctx.closePath();
         ctx.fill();
+        ctx.strokeStyle = 'rgba(232, 118, 62, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
 
+        ctx.fillStyle = '#111010';
         ctx.beginPath();
         ctx.moveTo(W + 80, H + 40);
-        ctx.lineTo(W + 40, gy + 24);
-        ctx.lineTo(W - 48, gy + 44);
-        ctx.lineTo(W - 95, H + 40);
+        ctx.lineTo(W + 40, gy + 22);
+        ctx.lineTo(W - 18, gy + 30);
+        ctx.lineTo(W - 54, gy + 48);
+        ctx.lineTo(W - 98, H + 40);
         ctx.closePath();
         ctx.fill();
+        ctx.stroke();
       }
 
-      // Subtle dark ink-wash bottom rim vignette framing the foreground floor
+      // Subtle dark ink-wash bottom vignette
       const rim = ctx.createLinearGradient(0, H - 56, 0, H + 20);
       rim.addColorStop(0, 'rgba(14, 12, 10, 0)');
-      rim.addColorStop(1, 'rgba(14, 12, 10, 0.52)');
+      rim.addColorStop(1, 'rgba(14, 12, 10, 0.56)');
       ctx.fillStyle = rim;
       ctx.fillRect(-160, H - 56, W + 320, 80);
 
       ctx.restore();
     }
 
-    drawToriiLandmark(ctx, cx, gy, frame) {
-      // Iconic Vermilion Torii Gate
-      ctx.fillStyle = '#B8261E';
-      ctx.strokeStyle = '#141210';
-      ctx.lineWidth = 4;
-      // Pillars
-      ctx.fillRect(cx - 175, gy - 340, 28, 340);
-      ctx.strokeRect(cx - 175, gy - 340, 28, 340);
-      ctx.fillRect(cx + 147, gy - 340, 28, 340);
-      ctx.strokeRect(cx + 147, gy - 340, 28, 340);
-      // Pillar bases
-      ctx.fillStyle = '#1C1917';
-      ctx.fillRect(cx - 182, gy - 44, 42, 44);
-      ctx.fillRect(cx + 140, gy - 44, 42, 44);
-      // Lower lintel (nuki)
-      ctx.fillStyle = '#B8261E';
-      ctx.fillRect(cx - 225, gy - 285, 450, 22);
-      ctx.strokeRect(cx - 225, gy - 285, 450, 22);
-      // Curved top lintel (kasagi)
+    // Helper: 5-lobe Japanese autumn maple leaf shape
+    drawMapleLeafShape(ctx, x, y, r, rot, color) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.fillStyle = color;
       ctx.beginPath();
-      ctx.moveTo(cx - 265, gy - 355);
-      ctx.quadraticCurveTo(cx, gy - 322, cx + 265, gy - 355);
-      ctx.lineTo(cx + 252, gy - 325);
-      ctx.quadraticCurveTo(cx, gy - 300, cx - 252, gy - 325);
+      ctx.moveTo(0, -r);
+      ctx.lineTo(r * 0.24, -r * 0.34);
+      ctx.lineTo(r * 0.85, -r * 0.42);
+      ctx.lineTo(r * 0.42, 0.05 * r);
+      ctx.lineTo(r * 0.68, r * 0.56);
+      ctx.lineTo(0, r * 0.34);
+      ctx.lineTo(-r * 0.68, r * 0.56);
+      ctx.lineTo(-r * 0.42, 0.05 * r);
+      ctx.lineTo(-r * 0.85, -r * 0.42);
+      ctx.lineTo(-r * 0.24, -r * 0.34);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawToriiLandmark(ctx, cx, gy, frame) {
+      // Cel-shaded Vermilion Torii Gate with woodblock shadow tiers, shimenawa & glowing chochin lanterns
+      const pGrad = ctx.createLinearGradient(cx - 175, 0, cx - 147, 0);
+      pGrad.addColorStop(0, '#D43628');
+      pGrad.addColorStop(0.62, '#B8261E');
+      pGrad.addColorStop(1, '#7D1712');
+
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 3.5;
+
+      // Left & right pillars with cel shadow
+      for (const px of [cx - 175, cx + 147]) {
+        ctx.fillStyle = '#B8261E';
+        ctx.fillRect(px, gy - 340, 28, 340);
+        // Lit highlight band
+        ctx.fillStyle = '#DF4B38';
+        ctx.fillRect(px + 2, gy - 338, 7, 336);
+        // Shadow side band
+        ctx.fillStyle = '#7C1712';
+        ctx.fillRect(px + 19, gy - 338, 8, 336);
+        ctx.strokeRect(px, gy - 340, 28, 340);
+      }
+
+      // Stone-wrapped dark bases
+      ctx.fillStyle = '#1C1917';
+      ctx.fillRect(cx - 183, gy - 46, 44, 46);
+      ctx.fillRect(cx + 139, gy - 46, 44, 46);
+      ctx.fillStyle = '#36302B';
+      ctx.fillRect(cx - 183, gy - 46, 12, 46);
+      ctx.fillRect(cx + 139, gy - 46, 12, 46);
+
+      // Lower lintel (nuki) with underside cel-shadow
+      ctx.fillStyle = '#B8261E';
+      ctx.fillRect(cx - 228, gy - 285, 456, 22);
+      ctx.fillStyle = '#7A1611';
+      ctx.fillRect(cx - 228, gy - 270, 456, 7);
+      ctx.strokeRect(cx - 228, gy - 285, 456, 22);
+
+      // Hanging sacred braided shimenawa rope + white shide zigzags under nuki
+      const ropeSway = Math.sin(frame * 0.032) * 3;
+      ctx.strokeStyle = '#C9963B';
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(cx - 148, gy - 263);
+      ctx.quadraticCurveTo(cx, gy - 238 + ropeSway, cx + 148, gy - 263);
+      ctx.stroke();
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      for (let i = 1; i <= 5; i++) {
+        const t = i / 6;
+        const sx = cx - 148 + 296 * t;
+        const sy = gy - 263 + 4 * t * (1 - t) * (25 + ropeSway);
+        ctx.fillStyle = '#F6F0E4';
+        ctx.fillRect(sx - 4, sy, 8, 18);
+        ctx.strokeRect(sx - 4, sy, 8, 18);
+      }
+
+      // Curved top lintel (kasagi) with top highlight & shadow
+      ctx.fillStyle = '#C42B22';
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - 268, gy - 355);
+      ctx.quadraticCurveTo(cx, gy - 322, cx + 268, gy - 355);
+      ctx.lineTo(cx + 254, gy - 324);
+      ctx.quadraticCurveTo(cx, gy - 299, cx - 254, gy - 324);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
-      // Top dark cap
+
+      // Top dark lacquer cap with warm sunset rim highlight
       ctx.fillStyle = '#1A1715';
       ctx.beginPath();
-      ctx.moveTo(cx - 270, gy - 364);
-      ctx.quadraticCurveTo(cx, gy - 332, cx + 270, gy - 364);
-      ctx.lineTo(cx + 265, gy - 352);
-      ctx.quadraticCurveTo(cx, gy - 321, cx - 265, gy - 352);
+      ctx.moveTo(cx - 274, gy - 365);
+      ctx.quadraticCurveTo(cx, gy - 332, cx + 274, gy - 365);
+      ctx.lineTo(cx + 268, gy - 352);
+      ctx.quadraticCurveTo(cx, gy - 321, cx - 268, gy - 352);
       ctx.closePath();
       ctx.fill();
-      // Center plaque
+      ctx.strokeStyle = 'rgba(255, 224, 168, 0.36)';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - 266, gy - 364);
+      ctx.quadraticCurveTo(cx, gy - 333, cx + 266, gy - 364);
+      ctx.stroke();
+
+      // Center gilded plaque
       ctx.fillStyle = '#1A1715';
-      ctx.fillRect(cx - 20, gy - 326, 40, 56);
-      ctx.fillStyle = '#E8B84B';
+      ctx.fillRect(cx - 21, gy - 326, 42, 56);
+      ctx.strokeStyle = '#C9963B';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(cx - 18, gy - 323, 36, 50);
+      ctx.fillStyle = '#F2C96B';
       ctx.font = 'bold 26px serif';
       ctx.textAlign = 'center';
       ctx.fillText('墨', cx, gy - 289);
 
-      // Bridge railings & swaying paper lanterns
+      // Bridge railings & warm glowing chochin lanterns
       ctx.fillStyle = '#4A2C22';
       ctx.fillRect(40, gy - 68, 1200, 10);
+      ctx.fillStyle = '#2B1913';
+      ctx.fillRect(40, gy - 62, 1200, 4);
       const posts = [140, 320, 960, 1140];
       for (const px of posts) {
         ctx.fillStyle = '#3B231B';
         ctx.fillRect(px - 8, gy - 84, 16, 84);
-        // Swaying warm chochin lantern
+        ctx.fillStyle = '#C9963B';
+        ctx.fillRect(px - 9, gy - 88, 18, 6);
         const sway = Math.sin(frame * 0.04 + px) * 5;
+        const lx = px + sway;
+        const ly = gy - 130;
+        // Soft warm lantern light halo
+        const lGlow = ctx.createRadialGradient(lx, ly, 4, lx, ly, 44);
+        lGlow.addColorStop(0, 'rgba(255, 214, 120, 0.45)');
+        lGlow.addColorStop(1, 'rgba(255, 180, 70, 0)');
+        ctx.fillStyle = lGlow;
+        ctx.beginPath();
+        ctx.arc(lx, ly, 44, 0, Math.PI * 2);
+        ctx.fill();
+
         ctx.strokeStyle = '#141210';
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(px, gy - 84);
-        ctx.lineTo(px + sway, gy - 116);
+        ctx.moveTo(px, gy - 88);
+        ctx.lineTo(lx, gy - 114);
         ctx.stroke();
-        ctx.fillStyle = '#F3C669';
+
+        const lanGrad = ctx.createRadialGradient(lx - 3, ly - 3, 2, lx, ly, 18);
+        lanGrad.addColorStop(0, '#FFF2C2');
+        lanGrad.addColorStop(0.65, '#F3C15A');
+        lanGrad.addColorStop(1, '#C96A2A');
+        ctx.fillStyle = lanGrad;
         ctx.beginPath();
-        ctx.ellipse(px + sway, gy - 130, 13, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(lx, ly, 13, 18, 0, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+        // Horizontal paper lantern ribs
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(lx - 11, ly - 6);
+        ctx.lineTo(lx + 11, ly - 6);
+        ctx.moveTo(lx - 12, ly + 4);
+        ctx.lineTo(lx + 12, ly + 4);
         ctx.stroke();
       }
     }
 
     drawBambooLandmark(ctx, W, gy, frame) {
-      const stalks = [95, 150, 215, 310, 960, 1040, 1110, 1185];
+      // Low tiled temple courtyard garden wall in the back
+      ctx.fillStyle = '#363C34';
+      ctx.fillRect(60, gy - 66, W - 120, 66);
+      ctx.fillStyle = '#222822';
+      ctx.fillRect(54, gy - 76, W - 108, 12);
+      ctx.strokeStyle = 'rgba(220, 236, 216, 0.2)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(56, gy - 75);
+      ctx.lineTo(W - 56, gy - 75);
+      ctx.stroke();
+
+      // Cel-shaded bamboo stalks with moonlight highlight side + delicate lanceolate leaf clusters
+      const stalks = [92, 152, 218, 308, 962, 1038, 1112, 1188];
       for (let i = 0; i < stalks.length; i++) {
         const bx = stalks[i];
-        const sway = Math.sin(frame * 0.025 + i * 1.3) * 12;
-        ctx.strokeStyle = i % 2 === 0 ? '#2D3F32' : '#1E2B22';
-        ctx.lineWidth = i % 2 === 0 ? 11 : 8;
+        const sway = Math.sin(frame * 0.024 + i * 1.3) * 11;
+        const w = i % 2 === 0 ? 12 : 8.5;
+
+        ctx.strokeStyle = i % 2 === 0 ? '#243528' : '#1B281E';
+        ctx.lineWidth = w;
         ctx.beginPath();
         ctx.moveTo(bx, gy);
-        ctx.quadraticCurveTo(bx + sway * 0.5, gy - 260, bx + sway, 40);
+        ctx.quadraticCurveTo(bx + sway * 0.5, gy - 260, bx + sway, 32);
         ctx.stroke();
-        // Bamboo nodes
-        ctx.strokeStyle = '#DCE3D5';
+
+        // Moonlight rim highlight on stalk side facing center moon
+        const rimDir = bx < W * 0.5 ? 1 : -1;
+        ctx.strokeStyle = 'rgba(218, 240, 214, 0.34)';
         ctx.lineWidth = 2;
-        for (let y = gy - 75; y > 80; y -= 82) {
-          const t = (gy - y) / (gy - 40);
+        ctx.beginPath();
+        ctx.moveTo(bx + rimDir * (w * 0.32), gy);
+        ctx.quadraticCurveTo(
+          bx + rimDir * (w * 0.32) + sway * 0.5,
+          gy - 260,
+          bx + rimDir * (w * 0.32) + sway,
+          36
+        );
+        ctx.stroke();
+
+        // Crisp pale bamboo nodes
+        ctx.strokeStyle = '#D5DFCE';
+        ctx.lineWidth = 2.2;
+        for (let y = gy - 75; y > 76; y -= 82) {
+          const t = (gy - y) / (gy - 32);
           const nx = bx + sway * t;
           ctx.beginPath();
-          ctx.moveTo(nx - 6, y);
-          ctx.lineTo(nx + 6, y);
+          ctx.moveTo(nx - w * 0.55, y);
+          ctx.lineTo(nx + w * 0.55, y);
           ctx.stroke();
         }
       }
-      // Stone garden lantern in center-back
+
+      // Detailed stone garden lantern (Toro) in center-back with flickering candlelight glow
       const lx = W * 0.5;
-      ctx.fillStyle = '#4B4B44';
-      ctx.fillRect(lx - 14, gy - 145, 28, 145);
-      ctx.fillRect(lx - 32, gy - 175, 64, 30);
-      ctx.fillStyle = '#F7DA8C';
-      ctx.fillRect(lx - 14, gy - 168, 28, 18);
-      ctx.fillStyle = '#2F302C';
+      const flicker = 0.85 + Math.sin(frame * 0.16) * 0.15;
+      const tGlow = ctx.createRadialGradient(lx, gy - 158, 6, lx, gy - 158, 74 * flicker);
+      tGlow.addColorStop(0, 'rgba(255, 224, 134, 0.55)');
+      tGlow.addColorStop(1, 'rgba(255, 210, 110, 0)');
+      ctx.fillStyle = tGlow;
       ctx.beginPath();
-      ctx.moveTo(lx - 48, gy - 175);
-      ctx.lineTo(lx, gy - 212);
-      ctx.lineTo(lx + 48, gy - 175);
+      ctx.arc(lx, gy - 158, 74 * flicker, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 2.4;
+      ctx.fillStyle = '#53544C';
+      ctx.fillRect(lx - 15, gy - 145, 30, 145);
+      ctx.fillStyle = '#383933';
+      ctx.fillRect(lx + 4, gy - 145, 11, 145);
+      ctx.strokeRect(lx - 15, gy - 145, 30, 145);
+
+      ctx.fillStyle = '#4B4C45';
+      ctx.fillRect(lx - 34, gy - 176, 68, 32);
+      ctx.strokeRect(lx - 34, gy - 176, 68, 32);
+
+      // Glowing lantern firebox
+      ctx.fillStyle = '#FDE39B';
+      ctx.fillRect(lx - 14, gy - 169, 28, 18);
+      ctx.fillStyle = '#FFF9E0';
+      ctx.fillRect(lx - 7, gy - 165, 14, 10);
+
+      // Curved stone kasa roof with moonlight highlight
+      ctx.fillStyle = '#2F322D';
+      ctx.beginPath();
+      ctx.moveTo(lx - 52, gy - 175);
+      ctx.quadraticCurveTo(lx - 18, gy - 190, lx, gy - 216);
+      ctx.quadraticCurveTo(lx + 18, gy - 190, lx + 52, gy - 175);
       ctx.closePath();
       ctx.fill();
+      ctx.stroke();
     }
 
     drawVolcanoLandmark(ctx, W, gy, frame) {
-      // Twin shrine obsidian pillars + sacred shimenawa rope
-      const leftX = 360;
-      const rightX = 920;
-      ctx.fillStyle = '#1E1C1A';
-      ctx.fillRect(leftX - 18, gy - 270, 36, 270);
-      ctx.fillRect(rightX - 18, gy - 270, 36, 270);
-      // Snow caps
-      ctx.fillStyle = '#F2EDE2';
-      ctx.fillRect(leftX - 24, gy - 276, 48, 12);
-      ctx.fillRect(rightX - 24, gy - 276, 48, 12);
-      // Shimenawa braided rope & paper zigzags (shide)
+      // Twin cel-shaded obsidian shrine pillars + braided shimenawa + flickering iron fire braziers
+      const leftX = 355;
+      const rightX = 925;
+      ctx.strokeStyle = '#111010';
+      ctx.lineWidth = 3;
+
+      for (const px of [leftX, rightX]) {
+        ctx.fillStyle = '#22201E';
+        ctx.fillRect(px - 20, gy - 274, 40, 274);
+        // Warm fire-lit inner facet
+        ctx.fillStyle = '#3C322D';
+        ctx.fillRect(px < W * 0.5 ? px + 8 : px - 18, gy - 272, 10, 270);
+        ctx.strokeRect(px - 20, gy - 274, 40, 274);
+        // Thick snow cap with shadow underside
+        ctx.fillStyle = '#F2EFE6';
+        ctx.fillRect(px - 26, gy - 282, 52, 13);
+        ctx.fillStyle = '#C4CDD2';
+        ctx.fillRect(px - 26, gy - 272, 52, 4);
+        ctx.strokeRect(px - 26, gy - 282, 52, 13);
+      }
+
+      // Shimenawa braided rope & wind-fluttered paper shide
+      const ropeWave = Math.sin(frame * 0.045) * 4;
       ctx.strokeStyle = '#C9963B';
       ctx.lineWidth = 9;
       ctx.beginPath();
       ctx.moveTo(leftX, gy - 235);
-      ctx.quadraticCurveTo(W * 0.5, gy - 185 + Math.sin(frame * 0.04) * 4, rightX, gy - 235);
+      ctx.quadraticCurveTo(W * 0.5, gy - 182 + ropeWave, rightX, gy - 235);
+      ctx.stroke();
+      ctx.strokeStyle = '#141210';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
       for (let i = 1; i <= 5; i++) {
         const t = i / 6;
         const sx = leftX + (rightX - leftX) * t;
-        const sy = gy - 235 + 4 * t * (1 - t) * 28;
+        const sy = gy - 235 + 4 * t * (1 - t) * (27 + ropeWave * 0.5);
+        const flutter = Math.sin(frame * 0.09 + i) * 3;
         ctx.fillStyle = '#F4EFE4';
-        ctx.fillRect(sx - 5, sy, 10, 26);
+        ctx.beginPath();
+        ctx.moveTo(sx - 5, sy);
+        ctx.lineTo(sx + 5, sy);
+        ctx.lineTo(sx + 5 + flutter, sy + 27);
+        ctx.lineTo(sx - 5 + flutter, sy + 27);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // Twin flickering iron shrine braziers (kagaribi) flanking the duel
+      const braziers = [235, 1045];
+      for (let b = 0; b < braziers.length; b++) {
+        const bx = braziers[b];
+        const flick = Math.sin(frame * 0.22 + b * 2.1) * 5;
+        // Fire glow halo
+        const fGlow = ctx.createRadialGradient(bx, gy - 104, 6, bx, gy - 104, 82);
+        fGlow.addColorStop(0, 'rgba(255, 152, 56, 0.52)');
+        fGlow.addColorStop(0.55, 'rgba(218, 68, 28, 0.2)');
+        fGlow.addColorStop(1, 'rgba(218, 68, 28, 0)');
+        ctx.fillStyle = fGlow;
+        ctx.beginPath();
+        ctx.arc(bx, gy - 104, 82, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Iron tripod stand & bowl
+        ctx.fillStyle = '#181615';
+        ctx.fillRect(bx - 6, gy - 84, 12, 84);
+        ctx.beginPath();
+        ctx.moveTo(bx - 24, gy - 98);
+        ctx.lineTo(bx + 24, gy - 98);
+        ctx.lineTo(bx + 15, gy - 80);
+        ctx.lineTo(bx - 15, gy - 80);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cel-shaded flickering flame tongues
+        ctx.fillStyle = '#D93B1E';
+        ctx.beginPath();
+        ctx.moveTo(bx - 18, gy - 98);
+        ctx.quadraticCurveTo(bx - 12, gy - 134 + flick, bx + flick * 0.4, gy - 144 - Math.abs(flick));
+        ctx.quadraticCurveTo(bx + 14, gy - 128 - flick * 0.5, bx + 18, gy - 98);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#F4B844';
+        ctx.beginPath();
+        ctx.moveTo(bx - 10, gy - 98);
+        ctx.quadraticCurveTo(bx - 4, gy - 120 + flick * 0.6, bx + flick * 0.25, gy - 128);
+        ctx.quadraticCurveTo(bx + 8, gy - 116, bx + 10, gy - 98);
+        ctx.closePath();
+        ctx.fill();
       }
     }
 
-    drawAmbient(ctx) {
+    drawAmbient(ctx, stage) {
+      // 1. Diagonal moonlit rain streaks (Bamboo Moon Courtyard)
+      if (IB.vfx.rain && IB.vfx.rain.length > 0) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        for (let i = 0; i < IB.vfx.rain.length; i++) {
+          const r = IB.vfx.rain[i];
+          ctx.strokeStyle = `rgba(232, 246, 232, ${r.alpha})`;
+          ctx.lineWidth = r.width;
+          ctx.beginPath();
+          ctx.moveTo(r.x, r.y);
+          ctx.lineTo(r.x - r.vx * 1.6, r.y - r.vy * 1.6);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 2. Drifting stage particles (5-lobe maple leaves, glowing fireflies, bamboo leaves, snow & volcanic embers)
       for (let i = 0; i < IB.vfx.ambient.length; i++) {
         const a = IB.vfx.ambient[i];
         ctx.save();
         ctx.translate(a.x, a.y);
         if (a.type === 'maple') {
-          ctx.rotate(a.rot);
-          ctx.fillStyle = '#C82820';
-          ctx.globalAlpha = 0.78;
-          ctx.beginPath();
-          ctx.moveTo(0, -a.size);
-          ctx.lineTo(a.size * 0.7, 0);
-          ctx.lineTo(0, a.size * 0.9);
-          ctx.lineTo(-a.size * 0.7, 0);
-          ctx.closePath();
-          ctx.fill();
+          if (a.sub === 'mote') {
+            ctx.fillStyle = '#FFE4A8';
+            ctx.globalAlpha = 0.25 + 0.35 * (0.5 + 0.5 * Math.sin(a.phase * 1.5));
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.rotate(a.rot);
+            // Subtle 3D tumbling flutter
+            ctx.scale(1, 0.48 + 0.52 * Math.abs(Math.cos(a.phase * 1.3)));
+            ctx.globalAlpha = 0.85;
+            this.drawMapleLeafShape(ctx, 0, 0, a.size * 1.15, 0, a.color || '#C82820');
+          }
         } else if (a.type === 'firefly') {
-          ctx.fillStyle = '#F5D67B';
-          ctx.globalAlpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(a.phase * 2));
-          ctx.beginPath();
-          ctx.arc(0, 0, a.size * 0.55, 0, Math.PI * 2);
-          ctx.fill();
+          if (a.sub === 'bambooleaf') {
+            ctx.rotate(a.rot);
+            ctx.scale(1, 0.55 + 0.45 * Math.abs(Math.sin(a.phase)));
+            ctx.fillStyle = '#3B5440';
+            ctx.globalAlpha = 0.72;
+            ctx.beginPath();
+            ctx.moveTo(-a.size, 0);
+            ctx.quadraticCurveTo(0, -a.size * 0.32, a.size, 0);
+            ctx.quadraticCurveTo(0, a.size * 0.32, -a.size, 0);
+            ctx.closePath();
+            ctx.fill();
+          } else {
+            const pulse = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(a.phase * 2));
+            const fGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, a.size * 2.6);
+            fGrad.addColorStop(0, `rgba(255, 245, 190, ${pulse})`);
+            fGrad.addColorStop(0.45, `rgba(245, 206, 98, ${pulse * 0.45})`);
+            fGrad.addColorStop(1, 'rgba(245, 206, 98, 0)');
+            ctx.fillStyle = fGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size * 2.6, 0, Math.PI * 2);
+            ctx.fill();
+          }
         } else {
-          ctx.fillStyle = a.isEmber ? '#E04826' : '#F8F5EE';
-          ctx.globalAlpha = a.isEmber ? 0.85 : 0.75;
-          ctx.beginPath();
-          ctx.arc(0, 0, a.isEmber ? a.size * 0.5 : a.size * 0.45, 0, Math.PI * 2);
-          ctx.fill();
+          if (a.isEmber) {
+            // Glowing ember with luminous halo & hot core
+            const eGrad = ctx.createRadialGradient(0, 0, 0.5, 0, 0, a.size * 2.2);
+            eGrad.addColorStop(0, 'rgba(255, 232, 160, 0.95)');
+            eGrad.addColorStop(0.45, 'rgba(232, 76, 34, 0.65)');
+            eGrad.addColorStop(1, 'rgba(232, 76, 34, 0)');
+            ctx.fillStyle = eGrad;
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size * 2.2, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.fillStyle = '#FAF7F0';
+            ctx.globalAlpha = 0.45 + 0.42 * (a.depth || 0.7);
+            ctx.beginPath();
+            ctx.arc(0, 0, a.size * 0.52, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         ctx.restore();
       }
@@ -628,12 +1503,16 @@
     drawFloorStains(ctx) {
       for (let i = 0; i < IB.vfx.stains.length; i++) {
         const st = IB.vfx.stains[i];
-        const alpha = Math.min(0.62, (st.life / st.maxLife) * 0.85);
+        const alpha = Math.min(0.68, (st.life / st.maxLife) * 0.92);
         ctx.save();
+        ctx.translate(st.x, st.y);
+        ctx.rotate(st.rot || 0);
         ctx.globalAlpha = alpha;
         ctx.fillStyle = st.color;
         ctx.beginPath();
-        ctx.ellipse(st.x, st.y, st.rx, st.ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 0, st.rx, st.ry, 0, 0, Math.PI * 2);
+        ctx.ellipse(st.rx * 0.72, st.ry * 0.25, st.rx * 0.36, st.ry * 0.55, 0.2, 0, Math.PI * 2);
+        ctx.ellipse(-st.rx * 0.85, -st.ry * 0.2, st.rx * 0.24, st.ry * 0.42, -0.2, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
       }
@@ -642,38 +1521,68 @@
     drawGhosts(ctx) {
       for (let i = 0; i < IB.vfx.ghosts.length; i++) {
         const g = IB.vfx.ghosts[i];
-        const alpha = (g.life / g.maxLife) * 0.38;
+        const alpha = (g.life / g.maxLife) * 0.42;
         const gs = g.scale * VISUAL_SCALE;
         ctx.save();
         ctx.globalAlpha = alpha;
         ctx.translate(g.x, g.y);
         ctx.scale(g.facing * gs, gs);
         ctx.fillStyle = g.tint;
-        const h = g.crouch ? 78 : 118;
+        const h = g.crouch ? 80 : 122;
+        // Stylized ink-silhouette fighter stance afterimage
         ctx.beginPath();
-        ctx.ellipse(0, -h * 0.5, 24, h * 0.48, -0.14, 0, Math.PI * 2);
+        ctx.moveTo(-18, -2);
+        ctx.lineTo(-22, -h * 0.65);
+        ctx.lineTo(18, -h * 0.68);
+        ctx.lineTo(24, -2);
+        ctx.closePath();
+        ctx.fill();
+        // Head / headgear silhouette cue
+        ctx.beginPath();
+        if (g.headgear === 'strawhat') {
+          ctx.moveTo(-36, -h + 24);
+          ctx.lineTo(38, -h + 24);
+          ctx.lineTo(2, -h - 2);
+        } else if (g.headgear === 'kitsune') {
+          ctx.moveTo(-12, -h + 24);
+          ctx.lineTo(-6, -h + 2);
+          ctx.lineTo(4, -h + 18);
+          ctx.lineTo(14, -h + 2);
+          ctx.lineTo(18, -h + 26);
+        } else {
+          ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
+        }
+        ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
     }
 
+    // =========================================================================
+    //  CEL-SHADED + SUMI-E INK WASH FIGHTER RENDERER (VISUAL_SCALE = 1.52)
+    // =========================================================================
     drawFighter(ctx, f, game) {
       const s = f.data.scale;
       const vs = s * VISUAL_SCALE;
       const pal = f.data.palette;
+      const rimColor = getStageRimColor(game.stage, game);
 
-      // Ground contact shadow
+      // Ground contact shadow (layered soft penumbra + crisp ink core)
       const alt = Math.max(0, IB.CONFIG.GROUND_Y - f.y);
       const shadowScale = Math.max(0.35, 1 - alt / 320);
       ctx.save();
-      ctx.fillStyle = 'rgba(20, 18, 16, 0.38)';
+      ctx.fillStyle = 'rgba(18, 15, 13, 0.24)';
       ctx.beginPath();
-      ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 5, 44 * vs * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 6, 52 * vs * shadowScale, 12.5 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(14, 12, 10, 0.44)';
+      ctx.beginPath();
+      ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 5, 34 * vs * shadowScale, 7.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Flowing cloth ribbon / headband / scarf (world coordinates, scaled visually around feet)
-      this.drawCloth(ctx, f);
+      // Flowing cel-shaded cloth ribbon / headband / scarf
+      this.drawCloth(ctx, f, rimColor);
 
       ctx.save();
       ctx.translate(f.x, f.y);
@@ -684,7 +1593,7 @@
         ctx.globalAlpha = 0.65;
       }
 
-      // Compute expressive pose angles based on state
+      // Compute expressive pose angles based on state (identical silhouettes & timing to v2!)
       const t = f.animTime;
       const breath = Math.sin(t * 0.1) * 2.5;
       let torsoLean = 0.08;
@@ -735,7 +1644,6 @@
         const m = f.currentMove;
         const mf = f.moveFrame;
         if (mf < m.startup) {
-          // Anticipation wind-up
           const p = mf / Math.max(1, m.startup);
           torsoLean = -0.25 * p;
           armAngle = -1.9 - p * 0.5;
@@ -744,15 +1652,14 @@
             torsoY = -44;
           }
         } else if (mf < m.startup + m.active) {
-          // Explosive strike extension!
           torsoLean = 0.42;
           armAngle = f.currentMoveKey === 'specialU' ? -1.45 : 0.15;
-          weaponAngle = f.currentMoveKey === 'specialU' ? -1.55 : f.currentMoveKey === 'crouchHeavy' ? 0.48 : 0.08;
+          weaponAngle =
+            f.currentMoveKey === 'specialU' ? -1.55 : f.currentMoveKey === 'crouchHeavy' ? 0.48 : 0.08;
           if (f.currentMoveKey === 'crouchHeavy' || f.currentMoveKey === 'crouchLight') {
             torsoY = -42;
           }
         } else {
-          // Follow-through recovery
           const recP = (mf - m.startup - m.active) / Math.max(1, m.recovery);
           torsoLean = 0.35 * (1 - recP);
           armAngle = 0.35 * (1 - recP) - 0.35 * recP;
@@ -768,508 +1675,1009 @@
         ctx.rotate(bodyRot);
       }
 
-      // Super / Armor aura glow
+      // Super / Armor luminous calligraphic aura
       const isArmored = f.state === 'attack' && f.currentMove && f.currentMove.armor;
       if (f.superFreezeAura > 0 || isArmored) {
         ctx.save();
-        ctx.strokeStyle = f.superFreezeAura > 0 ? '#E8B84B' : '#C9963B';
-        ctx.lineWidth = 6;
-        ctx.globalAlpha = 0.55 + Math.sin(t * 0.6) * 0.25;
+        const isSup = f.superFreezeAura > 0;
+        const aGlow = ctx.createRadialGradient(0, -68, 12, 0, -68, 78);
+        aGlow.addColorStop(0, isSup ? 'rgba(255, 224, 128, 0.38)' : 'rgba(218, 168, 72, 0.25)');
+        aGlow.addColorStop(1, 'rgba(232, 184, 75, 0)');
+        ctx.fillStyle = aGlow;
         ctx.beginPath();
-        ctx.ellipse(0, -68, 42, 68, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, -68, 62, 82, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = isSup ? '#FFE28A' : '#C9963B';
+        ctx.lineWidth = isSup ? 5 : 4;
+        ctx.globalAlpha = 0.65 + Math.sin(t * 0.55) * 0.25;
+        ctx.beginPath();
+        ctx.ellipse(0, -68, 44, 70, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = isSup ? '#C82820' : '#FFF4D2';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(0, -68, 52, 76, 0, t * 0.12, t * 0.12 + Math.PI * 1.45);
         ctx.stroke();
         ctx.restore();
       }
 
       const outline = '#141210';
       const hitFlash = f.flashFrames > 0;
-      const bodyFill = hitFlash ? '#FFF7E8' : pal.primary;
-      const pantsFill = hitFlash ? '#FFF7E8' : pal.secondary;
-      const accentFill = hitFlash ? '#C82820' : pal.accent;
-      const skinFill = hitFlash ? '#FFF7E8' : pal.skin;
+
+      // 3-step cel-shading palette derived cleanly from fighter data palette
+      const bodyLit = hitFlash ? '#FFFFFF' : shadeHex(pal.primary, 0.24);
+      const bodyBase = hitFlash ? '#FFF7E8' : pal.primary;
+      const bodyDark = hitFlash ? '#F2DFC0' : shadeHex(pal.primary, -0.34);
+
+      const pantsLit = hitFlash ? '#FFFFFF' : shadeHex(pal.secondary, 0.18);
+      const pantsBase = hitFlash ? '#FFF7E8' : pal.secondary;
+      const pantsDark = hitFlash ? '#E8D5B8' : shadeHex(pal.secondary, -0.36);
+
+      const accentLit = hitFlash ? '#FFE5D2' : shadeHex(pal.accent, 0.28);
+      const accentBase = hitFlash ? '#C82820' : pal.accent;
+      const accentDark = hitFlash ? '#921A14' : shadeHex(pal.accent, -0.34);
+
+      const skinBase = hitFlash ? '#FFF7E8' : pal.skin;
+      const skinShadow = hitFlash ? '#F0DEC4' : shadeHex(pal.skin, -0.22);
 
       ctx.lineJoin = 'round';
       ctx.lineCap = 'round';
 
-      // === LEGS / HAKAMA (with sumi-e pleats & feibai dry-brush ink strokes) ===
-      ctx.fillStyle = pantsFill;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.2;
-
-      // Back leg
+      // === 1. LEGS / BILLOWING HAKAMA (Cel-shaded 3-step + Ink Wash + Kyahan Shin Wraps) ===
+      // Back leg (deeper ambient occlusion shadow)
+      const backFootX = -11 - legStride * 0.5;
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-11, torsoY + 26);
-      ctx.lineTo(-18 - legStride * 0.5, -2);
-      ctx.lineTo(-3 - legStride * 0.5, -2);
-      ctx.lineTo(5, torsoY + 26);
+      ctx.moveTo(-12, torsoY + 25);
+      ctx.quadraticCurveTo(-18 - legStride * 0.25, torsoY * 0.45, backFootX - 8, -3);
+      ctx.lineTo(backFootX + 8, -3);
+      ctx.quadraticCurveTo(0 - legStride * 0.15, torsoY * 0.48, 5, torsoY + 25);
       ctx.closePath();
+
+      const backLegGrad = ctx.createLinearGradient(0, torsoY + 25, 0, -2);
+      backLegGrad.addColorStop(0, pantsDark);
+      backLegGrad.addColorStop(0.65, shadeHex(pal.secondary, hitFlash ? 0 : -0.44));
+      backLegGrad.addColorStop(1, '#141210');
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : backLegGrad;
       ctx.fill();
-      ctx.stroke();
-
-      // Back hakama pleat & kyahan wrap
-      ctx.strokeStyle = 'rgba(20, 18, 16, 0.45)';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-5, torsoY + 30);
-      ctx.lineTo(-10 - legStride * 0.48, -7);
-      ctx.stroke();
-
-      // Front leg
-      ctx.fillStyle = pantsFill;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.moveTo(-3, torsoY + 26);
-      ctx.lineTo(7 + legStride * 0.65, -2);
-      ctx.lineTo(25 + legStride * 0.65, -2);
-      ctx.lineTo(15, torsoY + 26);
-      ctx.closePath();
-      ctx.fill();
+      ctx.lineWidth = 3.0;
       ctx.stroke();
 
-      // Front hakama pleats + dry-brush feibai highlight streak
-      ctx.strokeStyle = 'rgba(20, 18, 16, 0.48)';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(5, torsoY + 28);
-      ctx.lineTo(14 + legStride * 0.58, -6);
-      ctx.moveTo(10, torsoY + 30);
-      ctx.lineTo(19 + legStride * 0.6, -8);
-      ctx.stroke();
+      // Back hakama pleat & kyahan wrap bands
       if (!hitFlash) {
-        ctx.strokeStyle = 'rgba(244, 236, 220, 0.24)';
-        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.55)';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(2, torsoY + 32);
-        ctx.lineTo(10 + legStride * 0.52, -12);
+        ctx.moveTo(-5, torsoY + 29);
+        ctx.lineTo(backFootX, -8);
+        ctx.stroke();
+        // Ankle wrap tie
+        ctx.strokeStyle = accentDark;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(backFootX - 6, -12);
+        ctx.lineTo(backFootX + 7, -9);
         ctx.stroke();
       }
+      ctx.restore();
 
-      // Foot wraps (tabi socks + waraji sandal straps)
-      ctx.fillStyle = '#EAE0CE';
+      // Front leg (sculpted flared hakama with cel-lit front plane, rear shadow step & rim light!)
+      const frontFootX = 16 + legStride * 0.65;
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(-4, torsoY + 25);
+      ctx.quadraticCurveTo(1 + legStride * 0.3, torsoY * 0.45, frontFootX - 10, -3);
+      ctx.lineTo(frontFootX + 10, -3);
+      ctx.quadraticCurveTo(18 + legStride * 0.35, torsoY * 0.45, 16, torsoY + 25);
+      ctx.closePath();
+
+      const frontLegGrad = ctx.createLinearGradient(-4, torsoY + 25, frontFootX + 8, -2);
+      frontLegGrad.addColorStop(0, pantsLit);
+      frontLegGrad.addColorStop(0.58, pantsBase);
+      frontLegGrad.addColorStop(1, pantsDark);
+      ctx.fillStyle = frontLegGrad;
+      ctx.fill();
+
+      // Clipped cel-shadow band on rear half + upper waist cast shadow + ink-wash hem
+      ctx.save();
+      ctx.clip();
+      if (!hitFlash) {
+        ctx.fillStyle = pantsDark;
+        ctx.beginPath();
+        ctx.moveTo(-6, torsoY + 24);
+        ctx.lineTo(5, torsoY + 24);
+        ctx.lineTo(frontFootX - 1, -2);
+        ctx.lineTo(frontFootX - 14, -2);
+        ctx.closePath();
+        ctx.fill();
+
+        // Cast shadow from haori & obi onto upper thighs
+        ctx.fillStyle = 'rgba(18, 15, 13, 0.34)';
+        ctx.fillRect(-10, torsoY + 22, 42, 13);
+
+        // Sumi-e dry-brush hem wash
+        const hemGrad = ctx.createLinearGradient(0, -16, 0, -2);
+        hemGrad.addColorStop(0, 'rgba(20, 18, 16, 0)');
+        hemGrad.addColorStop(1, 'rgba(20, 18, 16, 0.42)');
+        ctx.fillStyle = hemGrad;
+        ctx.fillRect(frontFootX - 16, -16, 34, 16);
+
+        // Rim light along leading shin contour
+        ctx.strokeStyle = hexAlpha(rimColor, 0.65);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(15, torsoY + 26);
+        ctx.quadraticCurveTo(17 + legStride * 0.34, torsoY * 0.45, frontFootX + 9, -4);
+        ctx.stroke();
+
+        // Hakama pleat folds & kyahan criss-cross shin wraps
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.55)';
+        ctx.lineWidth = 1.7;
+        ctx.beginPath();
+        ctx.moveTo(5, torsoY + 27);
+        ctx.lineTo(frontFootX - 2, -6);
+        ctx.moveTo(11, torsoY + 29);
+        ctx.lineTo(frontFootX + 4, -8);
+        ctx.stroke();
+
+        ctx.strokeStyle = accentBase;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(frontFootX - 8, -14);
+        ctx.lineTo(frontFootX + 8, -10);
+        ctx.moveTo(frontFootX - 8, -9);
+        ctx.lineTo(frontFootX + 8, -13);
+        ctx.stroke();
+      }
+      ctx.restore();
+
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 2;
-      ctx.fillRect(-18 - legStride * 0.5, -6, 16, 6);
-      ctx.strokeRect(-18 - legStride * 0.5, -6, 16, 6);
-      ctx.fillRect(7 + legStride * 0.65, -6, 18, 6);
-      ctx.strokeRect(7 + legStride * 0.65, -6, 18, 6);
-      ctx.fillStyle = pal.accent;
-      ctx.fillRect(-13 - legStride * 0.5, -5, 6, 3);
-      ctx.fillRect(13 + legStride * 0.65, -5, 7, 3);
+      ctx.lineWidth = 3.1;
+      ctx.stroke();
+      ctx.restore();
 
-      // === TORSO & HAORI JACKET ===
+      // Sculpted Tabi socks + Waraji straw sandals with sole shading
+      const drawFoot = (fx, w) => {
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : '#EDE4D3';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(fx, -6.5);
+        ctx.lineTo(fx + w - 2, -6.5);
+        ctx.quadraticCurveTo(fx + w + 2, -4, fx + w, 0);
+        ctx.lineTo(fx, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Straw sole & sandal strap
+        if (!hitFlash) {
+          ctx.fillStyle = '#524030';
+          ctx.fillRect(fx, -2, w, 2);
+          ctx.fillStyle = accentBase;
+          ctx.fillRect(fx + w * 0.35, -6, 6, 3.2);
+        }
+      };
+      drawFoot(backFootX - 7, 16);
+      drawFoot(frontFootX - 9, 19);
+
+      // === 2. TORSO, DRAPED HAORI JACKET & FIGHTER ACCESSORIES ===
       ctx.save();
       ctx.translate(0, torsoY + 26);
       ctx.rotate(torsoLean);
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.2;
+      ctx.lineWidth = 3.1;
 
-      // Rear off-hand arm for depth & martial arts silhouette
+      // Rear off-hand arm (shaded back plane for crisp depth separation)
       ctx.save();
       ctx.translate(-8, -34);
       ctx.rotate(-armAngle * 0.45 + 0.55);
-      ctx.fillStyle = pantsFill;
-      ctx.fillRect(-4, -5.5, 25, 11);
-      ctx.strokeRect(-4, -5.5, 25, 11);
-      // Wrist wrap
-      ctx.fillStyle = accentFill;
-      ctx.fillRect(15, -5.5, 5, 11);
-      ctx.fillStyle = skinFill;
+      ctx.fillStyle = pantsDark;
       ctx.beginPath();
-      ctx.arc(22, 0, 5.2, 0, Math.PI * 2);
+      ctx.roundRect(-4, -5.5, 25, 11.5, 3);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = accentDark;
+      ctx.fillRect(15, -5.5, 5, 11.5);
+      ctx.fillStyle = skinShadow;
+      ctx.beginPath();
+      ctx.arc(22.5, 0, 5.2, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
 
-      // Flowing back haori coat-tail with dry-brush hem trim
-      ctx.fillStyle = bodyFill;
+      // Billowing back haori coat-tail (ink-wash gradient + character hem motif + cel fold)
+      const tailSway = Math.sin(t * 0.14) * 3.8;
+      ctx.save();
       ctx.beginPath();
       ctx.moveTo(-16, -4);
-      ctx.lineTo(-29 - Math.sin(t * 0.14) * 3.5, 22);
-      ctx.lineTo(-7, 19);
+      ctx.quadraticCurveTo(-24, 9, -31 - tailSway, 23);
+      ctx.quadraticCurveTo(-19, 22, -7, 19.5);
       ctx.lineTo(-4, -4);
       ctx.closePath();
+
+      const tailGrad = ctx.createLinearGradient(-22, -4, -18, 24);
+      tailGrad.addColorStop(0, bodyBase);
+      tailGrad.addColorStop(0.65, bodyDark);
+      tailGrad.addColorStop(1, '#1A1614');
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : tailGrad;
       ctx.fill();
-      ctx.stroke();
+
       if (!hitFlash) {
-        ctx.strokeStyle = 'rgba(244, 236, 220, 0.34)';
-        ctx.lineWidth = 1.6;
+        // Ornate hem stripe & dry-brush feibai trim
+        ctx.strokeStyle = f.data.id === 'kaze' ? accentLit : 'rgba(244, 236, 220, 0.42)';
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.moveTo(-24 - Math.sin(t * 0.14) * 3, 17);
-        ctx.lineTo(-9, 15);
+        ctx.moveTo(-27 - tailSway * 0.85, 18.5);
+        ctx.quadraticCurveTo(-18, 17.5, -8.5, 15.5);
         ctx.stroke();
       }
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.0;
+      ctx.stroke();
+      ctx.restore();
 
-      // Kaze hip scabbard (saya) protruding behind waist
+      // KAZE: Curved lacquered scabbard (saya) + gold kojiri tip + braided crimson sageo cord
       if (f.data.id === 'kaze') {
         ctx.save();
         ctx.strokeStyle = outline;
-        ctx.lineWidth = 2.4;
-        ctx.fillStyle = '#1A1715';
+        ctx.lineWidth = 2.3;
+        const sayaGrad = ctx.createLinearGradient(-12, -5, -46, 10);
+        sayaGrad.addColorStop(0, '#2C2826');
+        sayaGrad.addColorStop(1, '#12100F');
+        ctx.fillStyle = sayaGrad;
         ctx.beginPath();
-        ctx.moveTo(-12, -5);
-        ctx.lineTo(-46, 8);
-        ctx.lineTo(-44, 13);
-        ctx.lineTo(-10, 1);
+        ctx.moveTo(-11, -5.5);
+        ctx.quadraticCurveTo(-28, 1, -48, 8.5);
+        ctx.lineTo(-45.5, 14);
+        ctx.quadraticCurveTo(-26, 6.5, -9, 1);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = pal.accent;
-        ctx.fillRect(-47, 7, 6, 6);
+        // Brass end-cap (kojiri) & decorative sageo cord loop
+        ctx.fillStyle = accentLit;
+        ctx.fillRect(-49, 8, 6.5, 6);
+        ctx.strokeRect(-49, 8, 6.5, 6);
+        ctx.strokeStyle = pal.primary;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-22, 1);
+        ctx.quadraticCurveTo(-28, 10, -21, 16);
+        ctx.stroke();
         ctx.restore();
       }
 
-      // Torso base
-      ctx.fillStyle = bodyFill;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.2;
+      // Sculpted Tapered Torso Haori (curved athletic shoulders & draped waist)
+      ctx.save();
       ctx.beginPath();
-      ctx.moveTo(-19, 0);
-      ctx.lineTo(-23, -47);
-      ctx.lineTo(23, -47);
-      ctx.lineTo(18, 0);
+      ctx.moveTo(-18.5, 0);
+      ctx.quadraticCurveTo(-22.5, -22, -23.5, -45);
+      ctx.quadraticCurveTo(-10, -50, 12, -49.5);
+      ctx.quadraticCurveTo(22.5, -47, 23.5, -43);
+      ctx.quadraticCurveTo(22, -20, 18.5, 0);
       ctx.closePath();
-      ctx.fill();
-      ctx.stroke();
 
-      // White inner juban collar peeking inside kimono V-neck
-      ctx.fillStyle = hitFlash ? '#FFF7E8' : '#F2E9D8';
-      ctx.beginPath();
-      ctx.moveTo(-10, -47);
-      ctx.lineTo(2, -26);
-      ctx.lineTo(11, -47);
-      ctx.closePath();
+      const torsoGrad = ctx.createLinearGradient(-22, -48, 22, 0);
+      torsoGrad.addColorStop(0, bodyDark);
+      torsoGrad.addColorStop(0.38, bodyBase);
+      torsoGrad.addColorStop(0.86, bodyLit);
+      torsoGrad.addColorStop(1, bodyBase);
+      ctx.fillStyle = torsoGrad;
       ctx.fill();
 
-      // Crossed kimono lapel (V-neck) + ink fold strokes
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2.8;
-      ctx.beginPath();
-      ctx.moveTo(-12, -47);
-      ctx.lineTo(6, -15);
-      ctx.moveTo(12, -47);
-      ctx.lineTo(-2, -27);
-      ctx.stroke();
-
-      // Sumi-e feibai (dry-brush) accent lines on torso haori
+      // Clipped 3-step cel shading + sumi-e ink wash + rim highlight + fighter garment motifs!
+      ctx.save();
+      ctx.clip();
       if (!hitFlash) {
-        ctx.strokeStyle = 'rgba(20, 18, 16, 0.28)';
+        // Hard cel-shaded shadow band along back/left flank
+        ctx.fillStyle = bodyDark;
+        ctx.beginPath();
+        ctx.moveTo(-26, -52);
+        ctx.lineTo(-7, -52);
+        ctx.quadraticCurveTo(-11, -24, -4, 4);
+        ctx.lineTo(-26, 4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Warm top-front highlight plane
+        ctx.fillStyle = hexAlpha(rimColor, 0.22);
+        ctx.beginPath();
+        ctx.moveTo(8, -50);
+        ctx.lineTo(25, -48);
+        ctx.lineTo(22, -12);
+        ctx.lineTo(12, -16);
+        ctx.closePath();
+        ctx.fill();
+
+        // Vertical sumi-ink bottom fade into obi
+        const waistWash = ctx.createLinearGradient(0, -18, 0, 0);
+        waistWash.addColorStop(0, 'rgba(20, 18, 16, 0)');
+        waistWash.addColorStop(1, 'rgba(20, 18, 16, 0.34)');
+        ctx.fillStyle = waistWash;
+        ctx.fillRect(-26, -18, 52, 20);
+
+        // Crisp luminous rim-light edge along facing front shoulder & chest
+        ctx.strokeStyle = hexAlpha(rimColor, 0.78);
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(14, -48);
+        ctx.quadraticCurveTo(22, -45, 22, -38);
+        ctx.quadraticCurveTo(21, -22, 18, -8);
+        ctx.stroke();
+      }
+
+      // Layered white inner juban collar + neck cast shadow
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : '#F4ECE0';
+      ctx.beginPath();
+      ctx.moveTo(-10.5, -49);
+      ctx.lineTo(2.5, -24);
+      ctx.lineTo(12, -49);
+      ctx.closePath();
+      ctx.fill();
+      if (!hitFlash) {
+        ctx.fillStyle = 'rgba(130, 114, 96, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(-10.5, -49);
+        ctx.lineTo(-1, -49);
+        ctx.lineTo(2.5, -24);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Crossed kimono lapel (V-neck) + cast lapel shadow
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.32)';
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(-13, -47);
+        ctx.lineTo(5, -13);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(-11.5, -49);
+      ctx.lineTo(6.5, -14);
+      ctx.moveTo(12, -49);
+      ctx.lineTo(-1.5, -26);
+      ctx.stroke();
+
+      // Garment fold brush strokes & dry-brush feibai
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.34)';
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.moveTo(-16, -34);
-        ctx.lineTo(-10, -14);
-        ctx.moveTo(15, -36);
-        ctx.lineTo(12, -16);
+        ctx.quadraticCurveTo(-13, -24, -9, -13);
+        ctx.moveTo(15, -35);
+        ctx.quadraticCurveTo(14, -24, 11, -14);
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(244, 236, 220, 0.25)';
+      }
+
+      // Fighter-specific intricate chest details
+      if (f.data.id === 'kaze' && !hitFlash) {
+        // Gold embroidered collar edge & Ronin wind-crest trim
+        ctx.strokeStyle = accentLit;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(-13.5, -47);
+        ctx.lineTo(4.5, -15);
+        ctx.stroke();
+      } else if (f.data.id === 'hotaru') {
+        // Shinobi kusari mesh undertone + diagonal kunai bandolier with 3 strapped mini-blades + gold clasp
+        if (!hitFlash) {
+          ctx.strokeStyle = 'rgba(255, 240, 210, 0.2)';
+          ctx.lineWidth = 0.9;
+          for (let my = -44; my <= -28; my += 5) {
+            ctx.beginPath();
+            ctx.moveTo(-8, my);
+            ctx.lineTo(8, my + 6);
+            ctx.moveTo(8, my);
+            ctx.lineTo(-8, my + 6);
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 6.2;
+        ctx.beginPath();
+        ctx.moveTo(-18, -45);
+        ctx.lineTo(15, -11);
+        ctx.stroke();
+        ctx.strokeStyle = accentBase;
+        ctx.lineWidth = 3.4;
+        ctx.stroke();
+        // Strapped kunai hilt dots & gold clasp
+        ctx.fillStyle = '#F0ECE2';
+        ctx.fillRect(-10, -37, 4, 4);
+        ctx.fillRect(-3, -30, 4, 4);
+        ctx.fillStyle = '#E8B84B';
+        ctx.fillRect(3, -24, 6, 6);
+      } else if (f.data.id === 'suzaku') {
+        // Shrine vermilion lapel trim + gold sacred diamond crest (mon)
+        ctx.strokeStyle = '#C82820';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(-13.5, -48);
+        ctx.lineTo(5, -16);
+        ctx.stroke();
+        ctx.fillStyle = '#E8B84B';
+        ctx.beginPath();
+        ctx.moveTo(11, -33);
+        ctx.lineTo(15.5, -28);
+        ctx.lineTo(11, -23);
+        ctx.lineTo(6.5, -28);
+        ctx.closePath();
+        ctx.fill();
+      } else if (f.data.id === 'tetsu' && !hitFlash) {
+        // Heavy stitched aizome monk vest seams
+        ctx.strokeStyle = 'rgba(232, 184, 75, 0.38)';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(-14, -46);
+        ctx.lineTo(4, -15);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.restore(); // end torso clip
+
+      // Crisp sumi outline of torso
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 3.1;
+      ctx.stroke();
+      ctx.restore();
+
+      // Cel-Shaded Obi Waist Sash + Front Knot + Flowing Sash Tails
+      ctx.save();
+      const obiGrad = ctx.createLinearGradient(-20, -11, 20, 0);
+      obiGrad.addColorStop(0, accentDark);
+      obiGrad.addColorStop(0.55, accentBase);
+      obiGrad.addColorStop(1, accentLit);
+      ctx.fillStyle = obiGrad;
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.5;
+      ctx.fillRect(-20, -11.5, 40, 11.5);
+      ctx.strokeRect(-20, -11.5, 40, 11.5);
+      // Obi horizontal wrap cord (obijime)
+      if (!hitFlash) {
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.45)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(-19, -42);
-        ctx.lineTo(-15, -24);
+        ctx.moveTo(-19, -5.5);
+        ctx.lineTo(19, -5.5);
         ctx.stroke();
       }
-
-      // Fighter-specific chest details
-      if (f.data.id === 'hotaru') {
-        // Shinobi diagonal sash strap + gold buckle
-        ctx.strokeStyle = accentFill;
-        ctx.lineWidth = 3.2;
-        ctx.beginPath();
-        ctx.moveTo(-17, -44);
-        ctx.lineTo(14, -12);
-        ctx.stroke();
-      } else if (f.data.id === 'suzaku') {
-        // Shrine vermilion collar trim & crest diamond
-        ctx.strokeStyle = '#C82820';
-        ctx.lineWidth = 2.6;
-        ctx.beginPath();
-        ctx.moveTo(-13, -46);
-        ctx.lineTo(5, -18);
-        ctx.stroke();
-      }
-
-      // Obi sash + front knot & hanging tail
-      ctx.fillStyle = accentFill;
-      ctx.strokeStyle = outline;
-      ctx.lineWidth = 2.6;
-      ctx.fillRect(-20, -11, 40, 11);
-      ctx.strokeRect(-20, -11, 40, 11);
-      ctx.fillStyle = hitFlash ? '#FFF7E8' : pal.secondary;
-      ctx.fillRect(3, -12, 9, 13);
-      ctx.strokeRect(3, -12, 9, 13);
-      // Sash knot tails
-      ctx.fillStyle = accentFill;
+      // Obi knot box
+      ctx.fillStyle = hitFlash ? '#FFF7E8' : pantsBase;
+      ctx.fillRect(3, -12.5, 9.5, 13.5);
+      ctx.strokeRect(3, -12.5, 9.5, 13.5);
+      // Flowing sash tail with cel fold
+      ctx.fillStyle = accentBase;
       ctx.beginPath();
-      ctx.moveTo(5, 0);
-      ctx.lineTo(1 + Math.sin(t * 0.16) * 2, 13);
-      ctx.lineTo(9 + Math.sin(t * 0.16) * 2, 11);
-      ctx.lineTo(11, 0);
+      ctx.moveTo(5, 0.5);
+      ctx.quadraticCurveTo(2, 7, 1 + Math.sin(t * 0.16) * 2.4, 14.5);
+      ctx.lineTo(10 + Math.sin(t * 0.16) * 2.4, 12);
+      ctx.lineTo(11.5, 0.5);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
+      ctx.restore();
 
-      // Tetsu prayer beads & shoulder iron rim
+      // TETSU: Riveted iron sode shoulder pauldron + gleaming brass prayer beads (juzu)
       if (f.data.id === 'tetsu') {
-        ctx.fillStyle = '#30343A';
+        ctx.save();
+        // Multi-plate iron shoulder armor
+        const ironGrad = ctx.createLinearGradient(-28, -50, -12, -34);
+        ironGrad.addColorStop(0, '#5A626D');
+        ironGrad.addColorStop(0.5, '#343A42');
+        ironGrad.addColorStop(1, '#1B1E22');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : ironGrad;
         ctx.strokeStyle = outline;
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.5;
         ctx.beginPath();
-        ctx.arc(-20, -42, 9, Math.PI * 0.7, Math.PI * 1.9);
+        ctx.arc(-19, -41, 10.5, Math.PI * 0.65, Math.PI * 1.92);
+        ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = '#C9963B';
-        for (let b = -15; b <= 15; b += 7.5) {
+        // Armor plate trim & brass rivets
+        if (!hitFlash) {
+          ctx.strokeStyle = '#C9963B';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.arc(b, -38 + Math.abs(b) * 0.34, 4.4, 0, Math.PI * 2);
+          ctx.arc(-19, -41, 7.5, Math.PI * 0.85, Math.PI * 1.8);
+          ctx.stroke();
+          ctx.fillStyle = '#F2D078';
+          ctx.fillRect(-25, -44, 2.2, 2.2);
+          ctx.fillRect(-20, -48, 2.2, 2.2);
+        }
+
+        // Oversized gleaming brass prayer beads around neck
+        for (let b = -15; b <= 15; b += 7.5) {
+          const by = -38 + Math.abs(b) * 0.34;
+          const bGrad = ctx.createRadialGradient(b + 1.4, by - 1.4, 0.5, b, by, 4.8);
+          bGrad.addColorStop(0, '#FFF2C0');
+          bGrad.addColorStop(0.45, '#DDA442');
+          bGrad.addColorStop(1, '#7D5418');
+          ctx.fillStyle = hitFlash ? '#FFF7E8' : bGrad;
+          ctx.beginPath();
+          ctx.arc(b, by, 4.7, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
         }
+        ctx.restore();
       }
 
-      // === HEAD & DISTINCTIVE HEADGEAR (with ink facial brushwork) ===
-      ctx.fillStyle = skinFill;
+      // === 3. HEAD & DISTINCTIVE HEADGEAR (Cel-shaded face, expressive eyes & rim light) ===
+      ctx.save();
+      const headGrad = ctx.createRadialGradient(7, -66, 3, 2, -62, 18);
+      headGrad.addColorStop(0, hitFlash ? '#FFFFFF' : shadeHex(pal.skin, 0.14));
+      headGrad.addColorStop(0.68, skinBase);
+      headGrad.addColorStop(1, skinShadow);
+      ctx.fillStyle = headGrad;
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.0;
+      ctx.lineWidth = 2.9;
       ctx.beginPath();
       ctx.arc(2, -62, 16, 0, Math.PI * 2);
       ctx.fill();
+
+      // Cel-shaded cheek/jaw contour shadow
+      if (!hitFlash) {
+        ctx.fillStyle = 'rgba(130, 88, 54, 0.26)';
+        ctx.beginPath();
+        ctx.arc(-1, -59, 14.5, Math.PI * 0.16, Math.PI * 1.15);
+        ctx.fill();
+        // Facial rim light along nose/brow contour
+        ctx.strokeStyle = hexAlpha(rimColor, 0.72);
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(2, -62, 14.8, -0.85, 0.75);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.9;
+      ctx.beginPath();
+      ctx.arc(2, -62, 16, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Subtle jaw / cheek shadow
-      if (!hitFlash) {
-        ctx.fillStyle = 'rgba(130, 92, 58, 0.22)';
-        ctx.beginPath();
-        ctx.arc(0, -59, 14, Math.PI * 0.12, Math.PI * 0.85);
-        ctx.fill();
-      }
-
-      // Expressive sumi-e eye & angled brow + determined mouth
+      // Expressive anime/sumi-e eye with iris highlight + angled calligraphic brow + mouth
       const isFierce = f.state === 'attack' || f.state === 'hitstun';
-      ctx.fillStyle = '#FFF9EE';
-      ctx.fillRect(6, -65, 9, 4);
+      ctx.fillStyle = '#FFFDF5';
+      ctx.fillRect(6, -65.5, 9.5, 4.4);
       ctx.fillStyle = outline;
-      ctx.fillRect(9, -65, 4.5, 4);
-      // Angled calligraphic eyebrow
+      ctx.fillRect(9.5, -65.5, 4.8, 4.4);
+      // Specular eye glint dot
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(10.3, -64.8, 1.8, 1.8);
+      // Sharp upper lash & angled brow
       ctx.strokeStyle = outline;
       ctx.lineWidth = 2.4;
       ctx.beginPath();
-      ctx.moveTo(4, isFierce ? -69 : -68);
-      ctx.lineTo(15, isFierce ? -65.5 : -67);
+      ctx.moveTo(4, isFierce ? -69.5 : -68.5);
+      ctx.lineTo(15.5, isFierce ? -65.5 : -67);
       ctx.stroke();
-      // Mouth stroke (clenched / shout on attack)
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.moveTo(7, -54);
-      ctx.lineTo(isFierce ? 14 : 12.5, isFierce ? -55 : -54);
-      ctx.stroke();
+      // Mouth (determined line / battle shout on attack)
+      ctx.lineWidth = 1.9;
+      if (isFierce && f.state === 'attack') {
+        ctx.fillStyle = '#6E1E1A';
+        ctx.fillRect(8, -55.5, 5.5, 3.2);
+        ctx.strokeRect(8, -55.5, 5.5, 3.2);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(7, -54);
+        ctx.lineTo(13, -54.5);
+        ctx.stroke();
+      }
+      ctx.restore();
 
+      // Distinctive Fighter Headgear (cel-shaded + rim-lit!)
       if (f.data.headgear === 'headband') {
-        // Ronin spiky layered hair + feibai highlights + vermilion headband with metal plate
-        ctx.fillStyle = '#181614';
+        // KAZE: Layered spiky wind-swept sumi hair + glossy sheen + vermilion hachimaki + etched brass plate
+        ctx.save();
+        const hairGrad = ctx.createLinearGradient(-16, -88, 18, -64);
+        hairGrad.addColorStop(0, '#302C2A');
+        hairGrad.addColorStop(0.55, '#181614');
+        hairGrad.addColorStop(1, '#0F0E0D');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : hairGrad;
         ctx.strokeStyle = outline;
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
         ctx.arc(0, -66, 16.5, Math.PI * 0.92, Math.PI * 2.15);
-        ctx.lineTo(20, -73);
-        ctx.lineTo(13, -78);
-        ctx.lineTo(18, -83);
-        ctx.lineTo(4, -84);
-        ctx.lineTo(-5, -89);
-        ctx.lineTo(-12, -80);
-        ctx.lineTo(-22, -77);
+        ctx.lineTo(21, -73);
+        ctx.lineTo(13.5, -78.5);
+        ctx.lineTo(19, -84.5);
+        ctx.lineTo(5, -84.5);
+        ctx.lineTo(-4.5, -90.5);
+        ctx.lineTo(-12, -81);
+        ctx.lineTo(-23, -77.5);
         ctx.lineTo(-16, -69);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Hair ink sheen
-        ctx.strokeStyle = 'rgba(244, 236, 220, 0.28)';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.moveTo(-10, -77);
-        ctx.lineTo(5, -79);
-        ctx.stroke();
-        // Vermilion hachimaki headband + brass forehead badge
-        ctx.fillStyle = pal.primary;
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 2.4;
-        ctx.fillRect(-15, -72.5, 33, 6.5);
-        ctx.strokeRect(-15, -72.5, 33, 6.5);
-        ctx.fillStyle = pal.accent;
-        ctx.fillRect(5, -71.5, 8, 4.5);
-      } else if (f.data.headgear === 'strawhat') {
-        // Wide conical samurai kasa straw hat with woven reed ribs & under-brim shadow
-        ctx.fillStyle = 'rgba(20, 18, 16, 0.55)';
-        ctx.beginPath();
-        ctx.ellipse(2, -67, 26, 5, 0, 0, Math.PI * 2);
-        ctx.fill();
-        // Glowing fierce eye glint under hat shadow
-        ctx.fillStyle = '#E8B84B';
-        ctx.fillRect(9, -64.5, 5, 2.6);
-
-        ctx.fillStyle = '#D6B97A';
-        ctx.strokeStyle = outline;
-        ctx.lineWidth = 3.0;
-        ctx.beginPath();
-        ctx.moveTo(-38, -68);
-        ctx.quadraticCurveTo(2, -74, 42, -68);
-        ctx.lineTo(2, -94);
-        ctx.closePath();
-        ctx.fill();
-        ctx.stroke();
-        // Woven straw reed lines & top bamboo cap
-        ctx.strokeStyle = 'rgba(72, 52, 26, 0.55)';
-        ctx.lineWidth = 1.5;
-        for (const rx of [-24, -12, 2, 16, 28]) {
+        // Cel hair specular highlight + backlight rim
+        if (!hitFlash) {
+          ctx.strokeStyle = hexAlpha(rimColor, 0.62);
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
-          ctx.moveTo(2, -92);
-          ctx.lineTo(rx, -69);
+          ctx.moveTo(-4, -88.5);
+          ctx.lineTo(5, -83.5);
+          ctx.lineTo(17, -83.5);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(244, 236, 220, 0.32)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-10, -77);
+          ctx.lineTo(6, -79);
           ctx.stroke();
         }
-        ctx.fillStyle = '#4A3728';
+        // Vermilion hachimaki with cel highlight + brass forehead plate
+        ctx.fillStyle = bodyBase;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.3;
+        ctx.fillRect(-15.5, -73, 33.5, 6.8);
+        if (!hitFlash) {
+          ctx.fillStyle = bodyDark;
+          ctx.fillRect(-15.5, -73, 14, 6.8);
+        }
+        ctx.strokeRect(-15.5, -73, 33.5, 6.8);
+        // Gleaming gold forehead badge
+        ctx.fillStyle = accentLit;
+        ctx.fillRect(4.5, -72, 9.5, 4.8);
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(4.5, -72, 9.5, 4.8);
+        ctx.restore();
+      } else if (f.data.headgear === 'strawhat') {
+        // TETSU: Dramatic under-brim face shadow + piercing glowing gold eye + 3-tone conical bamboo kasa!
+        ctx.save();
+        // Heavy shadow cast across upper face
+        ctx.fillStyle = 'rgba(18, 16, 14, 0.72)';
         ctx.beginPath();
-        ctx.arc(2, -92, 4.5, 0, Math.PI * 2);
+        ctx.arc(2, -63, 15.8, Math.PI * 1.02, Math.PI * 2.02);
+        ctx.closePath();
         ctx.fill();
+        // Piercing amber eye glow beneath brim!
+        ctx.fillStyle = '#FFE285';
+        ctx.fillRect(8.5, -64.5, 6, 2.8);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(10.5, -64.2, 2.2, 1.8);
+
+        // Dark underside brim ellipse
+        ctx.fillStyle = '#2A2016';
+        ctx.beginPath();
+        ctx.ellipse(2, -67.5, 36, 5.2, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Conical kasa straw hat with 3-step cel gradient (lit front, warm mid, deep shadow rear)
+        ctx.beginPath();
+        ctx.moveTo(-39, -68);
+        ctx.quadraticCurveTo(2, -74.5, 43, -68);
+        ctx.lineTo(2, -95.5);
+        ctx.closePath();
+
+        const hatGrad = ctx.createLinearGradient(-34, -80, 38, -74);
+        hatGrad.addColorStop(0, '#8E7142');
+        hatGrad.addColorStop(0.45, '#C8A866');
+        hatGrad.addColorStop(0.82, '#E6CE90');
+        hatGrad.addColorStop(1, '#F3DFAA');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : hatGrad;
+        ctx.fill();
+
+        // Clipped cel shadow half + woven straw ribs + sunlit rim edge
+        ctx.save();
+        ctx.clip();
+        if (!hitFlash) {
+          ctx.fillStyle = 'rgba(56, 40, 20, 0.34)';
+          ctx.beginPath();
+          ctx.moveTo(-42, -66);
+          ctx.lineTo(2, -96);
+          ctx.lineTo(-4, -66);
+          ctx.closePath();
+          ctx.fill();
+
+          // Concentric woven reed rings
+          ctx.strokeStyle = 'rgba(72, 52, 26, 0.38)';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(-26, -76);
+          ctx.quadraticCurveTo(2, -80, 30, -76);
+          ctx.moveTo(-16, -84);
+          ctx.quadraticCurveTo(2, -87, 20, -84);
+          ctx.stroke();
+
+          // Radial reed ribs
+          ctx.strokeStyle = 'rgba(62, 44, 22, 0.55)';
+          ctx.lineWidth = 1.4;
+          for (const rx of [-28, -16, -4, 8, 20, 31]) {
+            ctx.beginPath();
+            ctx.moveTo(2, -94);
+            ctx.lineTo(rx, -69);
+            ctx.stroke();
+          }
+          // Luminous sunlit rim on right slope of hat
+          ctx.strokeStyle = hexAlpha(rimColor, 0.78);
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(2, -94);
+          ctx.lineTo(41, -69);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+
+        // Dark bamboo crown cap
+        ctx.fillStyle = '#3B2B1E';
+        ctx.beginPath();
+        ctx.arc(2, -93.5, 4.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       } else if (f.data.headgear === 'scarf') {
-        // Kunoichi ninja cowl with cloth folds & gold-trimmed face mask
-        ctx.fillStyle = '#17171B';
+        // HOTARU: Contoured kunoichi cowl + crimson charm band + cel-shaded mask with pleats & fierce gold eye glint
+        ctx.save();
+        const cowlGrad = ctx.createLinearGradient(-16, -78, 16, -56);
+        cowlGrad.addColorStop(0, '#2B2B33');
+        cowlGrad.addColorStop(0.55, '#17171D');
+        cowlGrad.addColorStop(1, '#0F0F13');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : cowlGrad;
         ctx.strokeStyle = outline;
         ctx.lineWidth = 2.6;
         ctx.beginPath();
-        ctx.arc(0, -64, 17.5, Math.PI * 0.82, Math.PI * 2.22);
+        ctx.arc(0, -64, 17.8, Math.PI * 0.82, Math.PI * 2.22);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Forehead crimson ribbon charm
-        ctx.fillStyle = pal.accent;
-        ctx.fillRect(-13, -73, 28, 4.5);
-        ctx.fillStyle = pal.primary;
-        ctx.fillRect(-14, -59.5, 32, 12.5);
-        ctx.strokeRect(-14, -59.5, 32, 12.5);
-        // Subtle stitch folds on mask
-        ctx.strokeStyle = 'rgba(20, 18, 16, 0.35)';
-        ctx.lineWidth = 1.4;
+
+        // Backlight rim on hood crown
+        if (!hitFlash) {
+          ctx.strokeStyle = hexAlpha(rimColor, 0.55);
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(0, -64, 16.4, -1.6, -0.2);
+          ctx.stroke();
+        }
+
+        // Crimson forehead ribbon with gold ornament
+        ctx.fillStyle = accentBase;
+        ctx.fillRect(-13.5, -73.5, 29, 4.8);
+        ctx.fillStyle = '#F2C96B';
+        ctx.fillRect(6, -73.2, 6, 4.2);
+
+        // Sharp golden eye glint over mask
+        if (!hitFlash) {
+          ctx.fillStyle = '#E8B84B';
+          ctx.fillRect(10.2, -64.8, 3.2, 3.2);
+        }
+
+        // Sculpted cel-shaded ochre kunoichi face mask
+        const maskGrad = ctx.createLinearGradient(-14, -60, 18, -47);
+        maskGrad.addColorStop(0, bodyDark);
+        maskGrad.addColorStop(0.55, bodyBase);
+        maskGrad.addColorStop(1, bodyLit);
+        ctx.fillStyle = maskGrad;
         ctx.beginPath();
-        ctx.moveTo(-8, -55);
-        ctx.lineTo(14, -55);
-        ctx.moveTo(-6, -51);
-        ctx.lineTo(12, -51);
+        ctx.moveTo(-14.5, -59.5);
+        ctx.lineTo(18, -60.5);
+        ctx.lineTo(17, -47);
+        ctx.quadraticCurveTo(2, -45, -14, -47.5);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+
+        // Cloth pleat creases on mask
+        if (!hitFlash) {
+          ctx.strokeStyle = 'rgba(20, 18, 16, 0.36)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-9, -55.5);
+          ctx.quadraticCurveTo(4, -54, 15, -55.5);
+          ctx.moveTo(-7, -51);
+          ctx.quadraticCurveTo(4, -50, 13.5, -51.5);
+          ctx.stroke();
+        }
+        ctx.restore();
       } else if (f.data.headgear === 'kitsune') {
-        // Flowing dark shrine hair behind fox mask
+        // SUZAKU: Long flowing dark shrine hair + sculpted cel-shaded porcelain Kitsune fox mask!
+        ctx.save();
+        // Flowing ink-black hair locks behind mask
+        const hairSway = Math.sin(t * 0.14) * 2.5;
         ctx.fillStyle = '#181614';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(-14, -70);
-        ctx.quadraticCurveTo(-24, -52, -16, -34);
-        ctx.lineTo(-4, -44);
+        ctx.moveTo(-13, -72);
+        ctx.quadraticCurveTo(-26 - hairSway, -52, -17 - hairSway, -30);
+        ctx.quadraticCurveTo(-8, -38, -3, -44);
         ctx.closePath();
         ctx.fill();
-        // White sculpted kitsune fox mask with vermilion ear & cheek brushwork
-        ctx.fillStyle = '#F7F1E4';
+        ctx.stroke();
+
+        // Sculpted porcelain Kitsune fox mask with cel-shaded cheek facet
+        const maskGrad = ctx.createLinearGradient(-12, -88, 22, -52);
+        maskGrad.addColorStop(0, '#DED4C2');
+        maskGrad.addColorStop(0.52, '#F7F1E4');
+        maskGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : maskGrad;
         ctx.strokeStyle = outline;
         ctx.lineWidth = 2.8;
         ctx.beginPath();
-        ctx.moveTo(-12, -74);
-        ctx.lineTo(-6, -94);
-        ctx.lineTo(3, -76);
-        ctx.lineTo(13, -94);
-        ctx.lineTo(18, -72);
-        ctx.lineTo(21, -55);
-        ctx.lineTo(6, -46);
-        ctx.lineTo(-10, -56);
+        ctx.moveTo(-12.5, -74);
+        ctx.lineTo(-6.5, -95.5);
+        ctx.lineTo(3, -76.5);
+        ctx.lineTo(13.5, -95.5);
+        ctx.lineTo(18.5, -72);
+        ctx.lineTo(22, -55);
+        ctx.lineTo(6, -45.5);
+        ctx.lineTo(-10.5, -56);
         ctx.closePath();
         ctx.fill();
+
+        // Soft cel-shadow on back cheek of mask
+        if (!hitFlash) {
+          ctx.fillStyle = 'rgba(130, 118, 102, 0.28)';
+          ctx.beginPath();
+          ctx.moveTo(-12, -74);
+          ctx.lineTo(-1, -74);
+          ctx.lineTo(1, -48);
+          ctx.lineTo(-10, -56);
+          ctx.closePath();
+          ctx.fill();
+        }
         ctx.stroke();
-        // Inner ear crimson accents
+
+        // Inner ear crimson wash
         ctx.fillStyle = '#C82820';
         ctx.beginPath();
-        ctx.moveTo(-8, -77);
-        ctx.lineTo(-5, -88);
+        ctx.moveTo(-8.5, -77);
+        ctx.lineTo(-5.5, -89.5);
         ctx.lineTo(-1, -78);
         ctx.closePath();
         ctx.fill();
         ctx.beginPath();
         ctx.moveTo(8, -77);
-        ctx.lineTo(12, -88);
-        ctx.lineTo(15, -76);
+        ctx.lineTo(12.5, -89.5);
+        ctx.lineTo(15.5, -76);
         ctx.closePath();
         ctx.fill();
-        // Slanted fox eye & whisker brushwork + gold diamond seal
+
+        // Slanted fierce fox eye + golden iris glint + vermilion brow & cheek whiskers + gold diamond seal
         ctx.fillStyle = '#141210';
-        ctx.fillRect(6, -66, 9, 3.2);
+        ctx.beginPath();
+        ctx.moveTo(5.5, -65.5);
+        ctx.lineTo(16, -67.2);
+        ctx.lineTo(14.5, -63.2);
+        ctx.lineTo(6, -63.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#F2C96B';
+        ctx.fillRect(10.5, -65.8, 2.8, 2.0);
+
         ctx.fillStyle = '#C82820';
-        ctx.fillRect(5, -69, 10, 2.2);
-        ctx.fillRect(10, -58, 7, 2.4);
-        ctx.fillRect(11, -54, 5, 2.2);
+        ctx.fillRect(5, -70, 11, 2.3);
+        ctx.fillRect(10, -58.5, 7.5, 2.4);
+        ctx.fillRect(11.5, -54.5, 5.5, 2.2);
+
         ctx.fillStyle = '#E8B84B';
         ctx.beginPath();
-        ctx.moveTo(6, -77);
-        ctx.lineTo(9, -73);
-        ctx.lineTo(6, -69);
-        ctx.lineTo(3, -73);
+        ctx.moveTo(6.5, -78);
+        ctx.lineTo(10, -73.5);
+        ctx.lineTo(6.5, -69);
+        ctx.lineTo(3, -73.5);
         ctx.closePath();
         ctx.fill();
+        ctx.restore();
       }
 
-      // === LEAD ARM & WEAPON ===
+      // === 4. LEAD ARM, DRAPED SLEEVE & WEAPON ===
       ctx.save();
       ctx.translate(8, -36);
       ctx.rotate(armAngle);
       ctx.strokeStyle = outline;
-      ctx.lineWidth = 3.0;
+      ctx.lineWidth = 2.9;
 
-      // Sleeve / arm with cuff trim & ink crease
-      ctx.fillStyle = bodyFill;
+      // Tapered cel-shaded kimono/shinobi sleeve with subtle lower drape & rim light
       ctx.beginPath();
-      ctx.moveTo(-5, -6.5);
-      ctx.lineTo(27, -6.5);
-      ctx.lineTo(27, 7.5);
-      ctx.lineTo(-5, 9.5);
+      ctx.moveTo(-6, -7);
+      ctx.lineTo(26.5, -6.5);
+      ctx.lineTo(26.5, 7.5);
+      ctx.quadraticCurveTo(10, 12.5, -6, 10.5);
       ctx.closePath();
+      const slvGrad = ctx.createLinearGradient(0, -7, 0, 11);
+      slvGrad.addColorStop(0, bodyLit);
+      slvGrad.addColorStop(0.55, bodyBase);
+      slvGrad.addColorStop(1, bodyDark);
+      ctx.fillStyle = slvGrad;
       ctx.fill();
+      if (!hitFlash) {
+        // Rim light along upper arm edge
+        ctx.strokeStyle = hexAlpha(rimColor, 0.7);
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-3, -5.8);
+        ctx.lineTo(24, -5.5);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 2.9;
       ctx.stroke();
-      ctx.fillStyle = accentFill;
-      ctx.fillRect(20, -6.5, 5, 14);
 
-      // Fist
-      ctx.fillStyle = skinFill;
+      // Wrist cuff / kote wrap trim
+      ctx.fillStyle = accentBase;
+      ctx.fillRect(19.5, -6.5, 5.8, 14);
+      ctx.strokeRect(19.5, -6.5, 5.8, 14);
+
+      // Sculpted Fist with knuckle shadow
+      ctx.fillStyle = skinBase;
       ctx.beginPath();
       ctx.arc(28, 0, 6.5, 0, Math.PI * 2);
       ctx.fill();
+      if (!hitFlash) {
+        ctx.fillStyle = skinShadow;
+        ctx.beginPath();
+        ctx.arc(27, 2, 5.2, 0.2, Math.PI - 0.1);
+        ctx.fill();
+      }
       ctx.stroke();
 
-      // Weapon held in fist
+      // Weapon held in fist (upgraded cel-metallic craftsmanship!)
       ctx.save();
       ctx.translate(28, 0);
       ctx.rotate(weaponAngle - armAngle);
-      this.drawWeapon(ctx, f.data.weapon, pal);
+      this.drawWeapon(ctx, f.data.weapon, pal, rimColor, t);
       ctx.restore();
 
       ctx.restore(); // arm
       ctx.restore(); // torso
 
-      // Guard / Mikiri Parry barrier visual (enhanced golden calligraphic arc on Mikiri!)
+      // === 5. GUARD / MIKIRI PARRY SHIMMERING CALLIGRAPHIC BARRIER ===
       if (f.state === 'block' || f.parryTimer > 0) {
         ctx.save();
+        const shieldY = f.crouching ? -46 : -68;
         if (f.parryTimer > 0) {
-          ctx.strokeStyle = '#FFF5D1';
-          ctx.lineWidth = 7;
-          ctx.globalAlpha = 0.85;
+          // Luminous radiant Mikiri golden crescent aura + twin calligraphic arcs
+          const pGlow = ctx.createRadialGradient(26, shieldY, 8, 26, shieldY, 64);
+          pGlow.addColorStop(0, 'rgba(255, 245, 200, 0.55)');
+          pGlow.addColorStop(0.55, 'rgba(232, 184, 75, 0.28)');
+          pGlow.addColorStop(1, 'rgba(232, 184, 75, 0)');
+          ctx.fillStyle = pGlow;
           ctx.beginPath();
-          ctx.arc(24, f.crouching ? -46 : -68, 44, -1.25, 1.25);
+          ctx.arc(26, shieldY, 64, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.strokeStyle = '#FFF9E2';
+          ctx.lineWidth = 8.5;
+          ctx.globalAlpha = 0.92;
+          ctx.beginPath();
+          ctx.arc(24, shieldY, 46, -1.32, 1.32);
           ctx.stroke();
 
           ctx.strokeStyle = '#E8B84B';
-          ctx.lineWidth = 4;
+          ctx.lineWidth = 4.5;
           ctx.globalAlpha = 1;
           ctx.beginPath();
-          ctx.arc(24, f.crouching ? -46 : -68, 38, -1.15, 1.15);
+          ctx.arc(24, shieldY, 39, -1.18, 1.18);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#C82820';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(24, shieldY, 52, -0.95, 0.95);
           ctx.stroke();
         } else {
           ctx.strokeStyle = '#1E3A52';
-          ctx.lineWidth = 4;
-          ctx.globalAlpha = 0.68;
+          ctx.lineWidth = 5;
+          ctx.globalAlpha = 0.72;
           ctx.beginPath();
-          ctx.arc(24, f.crouching ? -46 : -68, 40, -1.05, 1.05);
+          ctx.arc(24, shieldY, 41, -1.08, 1.08);
+          ctx.stroke();
+          ctx.strokeStyle = '#DCE8EE';
+          ctx.lineWidth = 2;
+          ctx.globalAlpha = 0.7;
+          ctx.beginPath();
+          ctx.arc(24, shieldY, 44, -0.88, 0.88);
           ctx.stroke();
         }
         ctx.restore();
@@ -1279,10 +2687,12 @@
       if (f.guardBreakTimer > 0) {
         ctx.save();
         ctx.scale(f.facing, 1);
-        ctx.fillStyle = '#C82820';
-        ctx.font = 'bold 24px serif';
+        ctx.fillStyle = '#141210';
+        ctx.font = 'bold 26px serif';
         ctx.textAlign = 'center';
         const wobble = Math.sin(t * 0.4) * 10;
+        ctx.fillText('暈', wobble + 2, -146);
+        ctx.fillStyle = '#C82820';
         ctx.fillText('暈', wobble, -148);
         ctx.restore();
       }
@@ -1290,173 +2700,270 @@
       ctx.restore();
     }
 
-    drawCloth(ctx, f) {
+    drawCloth(ctx, f, rimColor) {
       if (!f.cloth || f.cloth.length < 2) return;
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       const px = (i) => f.x + (f.cloth[i].x - f.x) * VISUAL_SCALE;
       const py = (i) => f.y + (f.cloth[i].y - f.y) * VISUAL_SCALE;
+      const isScarf = f.data.headgear === 'scarf';
+      const baseCol = isScarf ? f.data.palette.primary : f.data.palette.accent;
+
+      // Smooth quadratic cloth path
+      const tracePath = () => {
+        ctx.beginPath();
+        ctx.moveTo(px(0), py(0));
+        for (let i = 1; i < f.cloth.length - 1; i++) {
+          const mx = (px(i) + px(i + 1)) * 0.5;
+          const my = (py(i) + py(i + 1)) * 0.5;
+          ctx.quadraticCurveTo(px(i), py(i), mx, my);
+        }
+        const last = f.cloth.length - 1;
+        ctx.lineTo(px(last), py(last));
+      };
 
       // Outer sumi-e ink silhouette border
+      tracePath();
       ctx.strokeStyle = '#141210';
-      ctx.lineWidth = (f.data.headgear === 'scarf' ? 12 : 8.5) * 1.15;
-      ctx.beginPath();
-      ctx.moveTo(px(0), py(0));
-      for (let i = 1; i < f.cloth.length; i++) {
-        ctx.lineTo(px(i), py(i));
-      }
+      ctx.lineWidth = (isScarf ? 14 : 9.8);
       ctx.stroke();
 
-      // Main cloth pigment
-      ctx.strokeStyle = f.data.headgear === 'scarf' ? f.data.palette.primary : f.data.palette.accent;
-      ctx.lineWidth = f.data.headgear === 'scarf' ? 10 : 6.5;
+      // Main cel-shaded cloth pigment
+      tracePath();
+      ctx.strokeStyle = shadeHex(baseCol, -0.18);
+      ctx.lineWidth = isScarf ? 10.2 : 6.8;
       ctx.stroke();
 
-      // Subtle dry-brush highlight along cloth crest
-      ctx.strokeStyle = 'rgba(255, 248, 232, 0.35)';
+      // Lit upper crest band
+      ctx.save();
+      ctx.translate(0, -1.5);
+      tracePath();
+      ctx.strokeStyle = shadeHex(baseCol, 0.22);
+      ctx.lineWidth = isScarf ? 5.2 : 3.2;
+      ctx.stroke();
+      ctx.restore();
+
+      // Subtle rim highlight along cloth edge
+      ctx.save();
+      ctx.translate(0, -2.5);
+      tracePath();
+      ctx.strokeStyle = hexAlpha(rimColor || '#FFF4D4', 0.45);
       ctx.lineWidth = 1.6;
       ctx.stroke();
       ctx.restore();
+
+      ctx.restore();
     }
 
-    drawWeapon(ctx, weapon, pal) {
+    drawWeapon(ctx, weapon, pal, rimColor, t) {
       ctx.strokeStyle = '#141210';
       ctx.lineWidth = 2.4;
       if (weapon === 'katana') {
-        // Wrapped hilt (tsuka) & ornate gold tsuba
-        ctx.fillStyle = '#1B1917';
-        ctx.fillRect(-18, -3.2, 20, 6.4);
-        ctx.strokeRect(-18, -3.2, 20, 6.4);
-        // Diamond tsuka-ito hilt wrap marks
+        // Wrapped hilt (tsuka) with diamond tsuka-ito & ornate gold tsuba + habaki collar
+        ctx.fillStyle = '#1A1816';
+        ctx.fillRect(-19, -3.4, 21, 6.8);
+        ctx.strokeRect(-19, -3.4, 21, 6.8);
         ctx.fillStyle = pal.accent;
-        for (let hx = -15; hx <= -3; hx += 4) {
-          ctx.fillRect(hx, -2.2, 2.2, 4.4);
+        for (let hx = -16; hx <= -3; hx += 4.2) {
+          ctx.beginPath();
+          ctx.moveTo(hx, 0);
+          ctx.lineTo(hx + 2, -2.4);
+          ctx.lineTo(hx + 4, 0);
+          ctx.lineTo(hx + 2, 2.4);
+          ctx.closePath();
+          ctx.fill();
         }
-        ctx.fillRect(1, -9.5, 4.5, 19);
-        ctx.strokeRect(1, -9.5, 4.5, 19);
-        // Curved gleaming steel blade
-        ctx.fillStyle = '#F2EFE8';
+        // Gold tsuba guard & habaki blade collar
+        ctx.fillStyle = '#E8B84B';
+        ctx.fillRect(1, -10, 4.8, 20);
+        ctx.strokeRect(1, -10, 4.8, 20);
+        ctx.fillStyle = '#C9963B';
+        ctx.fillRect(5.8, -3.6, 5, 7.2);
+        ctx.strokeRect(5.8, -3.6, 5, 7.2);
+
+        // Dual-tone cel-shaded curved steel blade
+        const bladeGrad = ctx.createLinearGradient(8, -6, 86, 4);
+        bladeGrad.addColorStop(0, '#D4DAE0');
+        bladeGrad.addColorStop(0.5, '#F5F4F0');
+        bladeGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = bladeGrad;
         ctx.beginPath();
-        ctx.moveTo(5.5, -3.2);
-        ctx.quadraticCurveTo(48, -6.8, 88, -1.5);
-        ctx.lineTo(80, 4.2);
-        ctx.quadraticCurveTo(44, 1.2, 5.5, 3.2);
+        ctx.moveTo(10, -3.3);
+        ctx.quadraticCurveTo(50, -7.2, 90, -1.6);
+        ctx.lineTo(81.5, 4.4);
+        ctx.quadraticCurveTo(46, 1.3, 10, 3.3);
         ctx.closePath();
         ctx.fill();
-        ctx.stroke();
-        // Darker spine (mune) & wavy hamon temper line
-        ctx.strokeStyle = 'rgba(90, 96, 108, 0.55)';
-        ctx.lineWidth = 1.3;
+
+        // Dark cel-shaded spine (mune) along upper half
+        ctx.fillStyle = 'rgba(72, 82, 96, 0.42)';
         ctx.beginPath();
-        ctx.moveTo(7, -1.4);
-        ctx.quadraticCurveTo(47, -4.4, 83, -1.2);
+        ctx.moveTo(10, -3.2);
+        ctx.quadraticCurveTo(50, -7.0, 88, -1.6);
+        ctx.quadraticCurveTo(50, -2.2, 10, -0.4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.moveTo(10, -3.3);
+        ctx.quadraticCurveTo(50, -7.2, 90, -1.6);
+        ctx.lineTo(81.5, 4.4);
+        ctx.quadraticCurveTo(46, 1.3, 10, 3.3);
+        ctx.closePath();
         ctx.stroke();
+
+        // Luminous scalloped hamon temper edge
         ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 1.2;
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(10, 1.8);
-        ctx.quadraticCurveTo(46, 0.2, 79, 2.6);
+        ctx.moveTo(12, 2.0);
+        ctx.quadraticCurveTo(48, 0.3, 81, 2.8);
         ctx.stroke();
       } else if (weapon === 'kanabo') {
-        // Massive iron studded war-club with wrapped grip & metallic facet ridge
+        // Massive cel-faceted iron studded war-club
         ctx.fillStyle = '#4A3728';
-        ctx.fillRect(-22, -4, 32, 8);
-        ctx.strokeRect(-22, -4, 32, 8);
-        ctx.fillStyle = '#C9963B';
-        ctx.fillRect(-22, -4.5, 5, 9);
-        ctx.fillRect(5, -4.5, 5, 9);
-        ctx.fillStyle = '#2B2F36';
+        ctx.fillRect(-22, -4.2, 32, 8.4);
+        ctx.strokeRect(-22, -4.2, 32, 8.4);
+        ctx.fillStyle = '#E8B84B';
+        ctx.fillRect(-22, -4.8, 5.5, 9.6);
+        ctx.fillRect(5, -4.8, 5.5, 9.6);
+
+        const clubGrad = ctx.createLinearGradient(10, -14, 10, 14);
+        clubGrad.addColorStop(0, '#5A626E');
+        clubGrad.addColorStop(0.42, '#343A44');
+        clubGrad.addColorStop(1, '#181B20');
+        ctx.fillStyle = clubGrad;
         ctx.beginPath();
-        ctx.moveTo(10, -5.5);
-        ctx.lineTo(96, -13.5);
-        ctx.lineTo(103, 0);
-        ctx.lineTo(96, 13.5);
-        ctx.lineTo(10, 5.5);
+        ctx.moveTo(10, -5.8);
+        ctx.lineTo(96, -14);
+        ctx.lineTo(104, 0);
+        ctx.lineTo(96, 14);
+        ctx.lineTo(10, 5.8);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Steel facet sheen
-        ctx.strokeStyle = 'rgba(235, 240, 248, 0.34)';
-        ctx.lineWidth = 2;
+
+        // Crisp metallic facet sheen & rim edge
+        ctx.strokeStyle = 'rgba(235, 242, 250, 0.45)';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.moveTo(14, -2);
-        ctx.lineTo(94, -5.5);
+        ctx.moveTo(14, -2.5);
+        ctx.lineTo(95, -6.5);
         ctx.stroke();
-        // Brass studs (3 rows)
-        ctx.fillStyle = '#E8B84B';
+
+        // 3D-shaded brass studs (3 rows)
         ctx.strokeStyle = '#141210';
         ctx.lineWidth = 1.2;
-        for (let sx = 26; sx <= 88; sx += 16) {
-          ctx.fillRect(sx - 2, -13.5, 5, 5);
-          ctx.strokeRect(sx - 2, -13.5, 5, 5);
-          ctx.fillRect(sx - 2, -2.5, 5, 5);
-          ctx.fillRect(sx - 2, 8.5, 5, 5);
-          ctx.strokeRect(sx - 2, 8.5, 5, 5);
+        for (let sx = 24; sx <= 88; sx += 16) {
+          for (const sy of [-14.2, -2.5, 9.2]) {
+            ctx.fillStyle = '#E8B84B';
+            ctx.fillRect(sx - 2.4, sy, 5.2, 5.2);
+            ctx.fillStyle = '#FFF4C8';
+            ctx.fillRect(sx - 1.6, sy + 0.6, 2, 1.8);
+            ctx.strokeRect(sx - 2.4, sy, 5.2, 5.2);
+          }
         }
       } else if (weapon === 'kunai') {
-        // Twin sharp kunai blade + ring pommel + crimson ribbon tail
+        // Braided ring pommel + animated crimson ribbon + diamond-beveled steel blade
+        const ribWave = Math.sin((t || 0) * 0.22) * 3;
         ctx.strokeStyle = '#C82820';
-        ctx.lineWidth = 3;
+        ctx.lineWidth = 3.2;
         ctx.beginPath();
         ctx.moveTo(-19, 0);
-        ctx.quadraticCurveTo(-28, -5, -34, 4);
+        ctx.quadraticCurveTo(-28, -5 + ribWave, -36, 3 - ribWave * 0.5);
         ctx.stroke();
         ctx.strokeStyle = '#141210';
         ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(-14, 0, 5, 0, Math.PI * 2);
+        ctx.arc(-14, 0, 5.2, 0, Math.PI * 2);
         ctx.stroke();
         ctx.fillStyle = '#262426';
-        ctx.fillRect(-9, -2.5, 9, 5);
-        // Beveled split-tone steel blade
-        ctx.fillStyle = '#F0ECE2';
+        ctx.fillRect(-9, -2.6, 9, 5.2);
+
+        // Diamond split-tone steel blade
+        ctx.fillStyle = '#F6F4EE';
         ctx.beginPath();
-        ctx.moveTo(0, -6.5);
+        ctx.moveTo(0, -6.8);
+        ctx.lineTo(47, 0);
+        ctx.lineTo(0, 6.8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(76, 86, 102, 0.48)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
         ctx.lineTo(46, 0);
         ctx.lineTo(0, 6.5);
         ctx.closePath();
         ctx.fill();
-        ctx.stroke();
-        ctx.fillStyle = 'rgba(105, 112, 122, 0.38)';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.3;
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(45, 0);
-        ctx.lineTo(0, 6);
+        ctx.moveTo(0, -6.8);
+        ctx.lineTo(47, 0);
+        ctx.lineTo(0, 6.8);
         ctx.closePath();
-        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(4, -4.5);
+        ctx.lineTo(41, -0.5);
+        ctx.stroke();
       } else if (weapon === 'naginata') {
-        // Long crimson-tasseled polearm with gold ferrules & curved glaive
-        ctx.fillStyle = '#3B281E';
-        ctx.fillRect(-44, -3.5, 114, 7);
-        ctx.strokeRect(-44, -3.5, 114, 7);
-        ctx.fillStyle = '#E8B84B';
-        ctx.fillRect(-44, -4, 7, 8);
-        ctx.fillRect(62, -4.5, 8, 9);
-        // Multi-strand crimson tassel
+        // Lacquered hardwood pole with gold ferrules, lush crimson tassel & cel-shaded curved glaive
+        const poleGrad = ctx.createLinearGradient(0, -4, 0, 4);
+        poleGrad.addColorStop(0, '#5A3D2E');
+        poleGrad.addColorStop(1, '#261811');
+        ctx.fillStyle = poleGrad;
+        ctx.fillRect(-44, -3.6, 114, 7.2);
+        ctx.strokeRect(-44, -3.6, 114, 7.2);
+        ctx.fillStyle = '#F0C45C';
+        ctx.fillRect(-44, -4.2, 7.5, 8.4);
+        ctx.fillRect(62, -4.8, 8.5, 9.6);
+        ctx.strokeRect(62, -4.8, 8.5, 9.6);
+
+        // Swaying multi-strand crimson tassel
+        const tSway = Math.sin((t || 0) * 0.16) * 2.5;
         ctx.fillStyle = '#C82820';
         ctx.beginPath();
         ctx.moveTo(68, 2);
-        ctx.lineTo(52, 20);
-        ctx.lineTo(64, 15);
-        ctx.lineTo(75, 18);
+        ctx.lineTo(51 + tSway, 22);
+        ctx.lineTo(63 + tSway * 0.6, 16);
+        ctx.lineTo(75 + tSway * 0.4, 20);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        // Curved glaive blade + steel fuller groove
-        ctx.fillStyle = '#F5F2EA';
+
+        // Sweeping curved cel-shaded steel glaive
+        const glvGrad = ctx.createLinearGradient(70, -10, 136, 6);
+        glvGrad.addColorStop(0, '#D6DCE2');
+        glvGrad.addColorStop(0.55, '#F8F6F0');
+        glvGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = glvGrad;
         ctx.beginPath();
-        ctx.moveTo(70, -4);
-        ctx.quadraticCurveTo(106, -12, 136, -4.5);
-        ctx.quadraticCurveTo(110, 7.5, 70, 5);
+        ctx.moveTo(70, -4.2);
+        ctx.quadraticCurveTo(106, -13, 138, -4.6);
+        ctx.quadraticCurveTo(111, 8.2, 70, 5.2);
+        ctx.closePath();
+        ctx.fill();
+        // Darker fuller shadow on spine
+        ctx.fillStyle = 'rgba(72, 82, 96, 0.4)';
+        ctx.beginPath();
+        ctx.moveTo(70, -4.0);
+        ctx.quadraticCurveTo(106, -12.6, 135, -4.6);
+        ctx.quadraticCurveTo(105, -4.5, 70, -0.5);
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
-        ctx.strokeStyle = 'rgba(110, 118, 128, 0.5)';
-        ctx.lineWidth = 1.4;
+        // Razor edge highlight
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 1.6;
         ctx.beginPath();
-        ctx.moveTo(74, -1);
-        ctx.quadraticCurveTo(104, -6, 126, -3);
+        ctx.moveTo(74, 3.2);
+        ctx.quadraticCurveTo(108, 4.8, 133, -3.5);
         ctx.stroke();
       }
     }
@@ -1468,44 +2975,79 @@
         ctx.translate(p.x, p.y);
         ctx.scale(p.dir, 1);
         if (p.style === 'wave') {
+          // Layered glowing crescent wind-blade
           ctx.strokeStyle = '#141210';
-          ctx.lineWidth = 10;
+          ctx.lineWidth = 13;
           ctx.beginPath();
-          ctx.arc(-6, 0, p.radius, -1.0, 1.0);
+          ctx.arc(-7, 0, p.radius + 1, -1.08, 1.08);
           ctx.stroke();
           ctx.strokeStyle = p.color;
-          ctx.lineWidth = 5;
+          ctx.lineWidth = 6.5;
           ctx.beginPath();
-          ctx.arc(-2, 0, p.radius - 3, -0.95, 0.95);
+          ctx.arc(-3, 0, p.radius - 2, -1.0, 1.0);
+          ctx.stroke();
+          ctx.strokeStyle = '#FFF9E8';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius - 4, -0.82, 0.82);
           ctx.stroke();
         } else if (p.style === 'quake') {
-          ctx.fillStyle = '#141210';
+          ctx.fillStyle = '#181513';
           ctx.beginPath();
-          ctx.moveTo(-26, 20);
-          ctx.lineTo(-8, -26);
-          ctx.lineTo(6, -12);
-          ctx.lineTo(18, -32);
-          ctx.lineTo(30, 20);
+          ctx.moveTo(-28, 20);
+          ctx.lineTo(-10, -28);
+          ctx.lineTo(5, -13);
+          ctx.lineTo(19, -35);
+          ctx.lineTo(32, 20);
           ctx.closePath();
           ctx.fill();
-          ctx.strokeStyle = '#C9963B';
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = '#E8B84B';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+          ctx.strokeStyle = '#FFF3C4';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(-10, -26);
+          ctx.lineTo(-4, 10);
+          ctx.moveTo(19, -32);
+          ctx.lineTo(14, 10);
           ctx.stroke();
         } else if (p.style === 'kunai') {
           ctx.rotate(Math.sin(frame * 0.5) * 0.08);
+          ctx.strokeStyle = 'rgba(200, 40, 32, 0.55)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(-42, 0);
+          ctx.lineTo(-16, 0);
+          ctx.stroke();
           ctx.fillStyle = '#141210';
           ctx.beginPath();
-          ctx.moveTo(-18, -5);
-          ctx.lineTo(22, 0);
-          ctx.lineTo(-18, 5);
+          ctx.moveTo(-18, -5.5);
+          ctx.lineTo(24, 0);
+          ctx.lineTo(-18, 5.5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = '#FFF8E8';
+          ctx.beginPath();
+          ctx.moveTo(-12, -2.2);
+          ctx.lineTo(20, 0);
+          ctx.lineTo(-12, 0.2);
           ctx.closePath();
           ctx.fill();
           ctx.fillStyle = '#E8B84B';
-          ctx.fillRect(-24, -2, 12, 4);
+          ctx.fillRect(-24, -2.2, 12, 4.4);
         } else {
-          // Spirit Talisman paper slip glowing vermilion
+          // Glowing vermilion spirit talisman with aura
+          const tGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
+          tGlow.addColorStop(0, 'rgba(232, 72, 42, 0.45)');
+          tGlow.addColorStop(1, 'rgba(232, 72, 42, 0)');
+          ctx.fillStyle = tGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, 36, 0, Math.PI * 2);
+          ctx.fill();
+
           ctx.rotate(frame * 0.18);
-          ctx.fillStyle = '#F7EFE0';
+          ctx.fillStyle = '#FAF2E2';
           ctx.strokeStyle = '#C82820';
           ctx.lineWidth = 3;
           ctx.fillRect(-13, -20, 26, 40);
@@ -1519,6 +3061,9 @@
       }
     }
 
+    // =========================================================================
+    //  HIGH-IMPACT CALLIGRAPHIC SLASHES, ENSO RINGS, CEL FLARES & INK PARTICLES
+    // =========================================================================
     drawSlashes(ctx) {
       for (let i = 0; i < IB.vfx.slashes.length; i++) {
         const sl = IB.vfx.slashes[i];
@@ -1526,53 +3071,67 @@
         ctx.save();
         ctx.translate(sl.x, sl.y);
         ctx.scale(sl.facing, 1);
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = Math.min(1, alpha * 1.15);
 
-        let startA = -1.25;
-        let endA = 1.05;
+        let startA = -1.28;
+        let endA = 1.08;
         let ccw = false;
         if (sl.style === 'rising') {
-          startA = 0.7;
-          endA = -1.95;
+          startA = 0.72;
+          endA = -1.98;
           ccw = true;
         } else if (sl.style === 'low') {
           startA = -0.35;
-          endA = 0.72;
+          endA = 0.75;
         } else if (sl.style === 'super') {
-          startA = -2.25;
-          endA = 1.65;
+          startA = -2.32;
+          endA = 1.72;
         }
 
-        const rOuter = sl.radius + (sl.heavy ? 10 : 5);
-        const thickness = (sl.heavy ? 24 : 13) * (0.55 + 0.45 * alpha);
+        const rOuter = sl.radius + (sl.heavy ? 12 : 6);
+        const thickness = (sl.heavy ? 28 : 15) * (0.55 + 0.45 * alpha);
         const rInner = Math.max(12, rOuter - thickness);
         const midA = (startA + endA) * 0.5;
-        const innerShift = thickness * 0.65;
+        const innerShift = thickness * 0.68;
         const ix = -Math.cos(midA) * innerShift;
         const iy = -Math.sin(midA) * innerShift;
 
-        // Tapered calligraphic sumi-ink crescent (sharp pointed tips!)
+        // 1. Bold sumi-ink outer tapered crescent
         ctx.fillStyle = '#141210';
         ctx.beginPath();
-        ctx.arc(0, 0, rOuter, startA, endA, ccw);
+        ctx.arc(0, 0, rOuter + 2, startA, endA, ccw);
         ctx.arc(ix, iy, rInner, endA, startA, !ccw);
         ctx.closePath();
         ctx.fill();
 
-        // Vivid pigment inner brush stroke
+        // 2. Vivid mineral pigment brush body
         ctx.fillStyle = sl.color;
         ctx.beginPath();
-        ctx.arc(0, 0, rOuter - 4, startA + (ccw ? -0.1 : 0.1), endA - (ccw ? -0.1 : 0.1), ccw);
-        ctx.arc(ix * 0.7, iy * 0.7, rInner + 2, endA - (ccw ? -0.1 : 0.1), startA + (ccw ? -0.1 : 0.1), !ccw);
+        ctx.arc(0, 0, rOuter - 3, startA + (ccw ? -0.09 : 0.09), endA - (ccw ? -0.09 : 0.09), ccw);
+        ctx.arc(
+          ix * 0.72,
+          iy * 0.72,
+          rInner + 2.5,
+          endA - (ccw ? -0.09 : 0.09),
+          startA + (ccw ? -0.09 : 0.09),
+          !ccw
+        );
         ctx.closePath();
         ctx.fill();
 
-        // Crisp white steel highlight edge on heavy/super cuts
+        // 3. Feibai dry-brush parallel bristle streaks
+        ctx.strokeStyle = hexAlpha('#FFF9EC', 0.55 * alpha);
+        ctx.lineWidth = sl.heavy ? 2.2 : 1.4;
+        ctx.beginPath();
+        ctx.arc(0, 0, rOuter - thickness * 0.34, startA + (ccw ? -0.22 : 0.22), endA - (ccw ? -0.18 : 0.18), ccw);
+        ctx.stroke();
+
+        // 4. Blazing razor steel highlight edge on heavy/super cuts
         if (sl.heavy) {
-          ctx.strokeStyle = '#FFF9EC';
-          ctx.lineWidth = 2.5 * alpha;
+          ctx.strokeStyle = '#FFFDF5';
+          ctx.lineWidth = 3.4 * alpha;
           ctx.beginPath();
-          ctx.arc(0, 0, rOuter - 2, startA + (ccw ? -0.22 : 0.22), endA - (ccw ? -0.22 : 0.22), ccw);
+          ctx.arc(0, 0, rOuter - 1.5, startA + (ccw ? -0.18 : 0.18), endA - (ccw ? -0.18 : 0.18), ccw);
           ctx.stroke();
         }
 
@@ -1584,13 +3143,80 @@
       for (let i = 0; i < IB.vfx.rings.length; i++) {
         const r = IB.vfx.rings[i];
         const alpha = r.life / r.maxLife;
+        const sa = r.startAng || 0;
         ctx.save();
-        ctx.globalAlpha = alpha;
+        ctx.translate(r.x, r.y);
+        ctx.globalAlpha = Math.min(1, alpha * 1.1);
+
+        // Calligraphic Enso brush-stroke shockwave ring (tapered arc + outer crisp halo)
         ctx.strokeStyle = r.color;
-        ctx.lineWidth = r.lineWidth * alpha;
+        ctx.lineWidth = Math.max(1.2, r.lineWidth * (0.45 + 0.55 * alpha));
+        ctx.lineCap = 'round';
         ctx.beginPath();
-        ctx.arc(r.x, r.y, r.r, 0, Math.PI * 2);
+        ctx.arc(0, 0, r.r, sa, sa + Math.PI * 1.72);
         ctx.stroke();
+
+        // Secondary delicate inner whisper ring
+        ctx.strokeStyle = '#FFF9E8';
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.lineWidth = Math.max(1, r.lineWidth * 0.35 * alpha);
+        ctx.beginPath();
+        ctx.arc(0, 0, r.r * 0.88, sa + 0.5, sa + Math.PI * 1.35);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // Cel-shaded anime/ukiyo-e starburst impact flares
+    drawFlares(ctx) {
+      if (!IB.vfx.flares) return;
+      for (let i = 0; i < IB.vfx.flares.length; i++) {
+        const fl = IB.vfx.flares[i];
+        const t = fl.life / fl.maxLife;
+        const grow = t > 0.72 ? 0.55 + ((1 - t) / 0.28) * 0.65 : 0.72 + t * 0.45;
+        const R = fl.size * grow;
+        const spikes = fl.spikes || 4;
+
+        ctx.save();
+        ctx.translate(fl.x, fl.y);
+        ctx.rotate(fl.rot);
+        ctx.globalAlpha = Math.min(1, t * 1.35);
+
+        // Soft glowing impact halo
+        const hGrad = ctx.createRadialGradient(0, 0, 2, 0, 0, R * 0.9);
+        hGrad.addColorStop(0, hexAlpha(fl.color, 0.72));
+        hGrad.addColorStop(0.5, hexAlpha(fl.secondary, 0.32));
+        hGrad.addColorStop(1, hexAlpha(fl.secondary, 0));
+        ctx.fillStyle = hGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, R * 0.9, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Outer colored calligraphic star spikes with ink outline
+        const drawStar = (outerR, innerR, nSpikes) => {
+          ctx.beginPath();
+          for (let s = 0; s < nSpikes * 2; s++) {
+            const ang = (s * Math.PI) / nSpikes;
+            const rad = s % 2 === 0 ? outerR * (s % 4 === 0 ? 1.15 : 0.84) : innerR;
+            const sx = Math.cos(ang) * rad;
+            const sy = Math.sin(ang) * rad;
+            if (s === 0) ctx.moveTo(sx, sy);
+            else ctx.lineTo(sx, sy);
+          }
+          ctx.closePath();
+        };
+
+        drawStar(R, R * 0.14, spikes);
+        ctx.fillStyle = fl.secondary;
+        ctx.fill();
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+
+        // Blinding razor-white inner cross-star core
+        drawStar(R * 0.72, R * 0.1, spikes);
+        ctx.fillStyle = fl.color;
+        ctx.fill();
         ctx.restore();
       }
     }
@@ -1603,16 +3229,46 @@
         ctx.globalAlpha = alpha;
         ctx.fillStyle = p.color;
         if (p.shape === 'streak') {
-          ctx.strokeStyle = p.color;
-          ctx.lineWidth = Math.max(1.5, p.size * 0.45);
-          ctx.lineCap = 'round';
+          // Tapered razor spark needle with hot core
+          const tx = p.x - p.vx * 2.4;
+          const ty = p.y - p.vy * 2.4;
+          const ang = Math.atan2(p.vy, p.vx);
+          const nx = -Math.sin(ang) * Math.max(1.2, p.size * 0.36);
+          const ny = Math.cos(ang) * Math.max(1.2, p.size * 0.36);
           ctx.beginPath();
-          ctx.moveTo(p.x, p.y);
-          ctx.lineTo(p.x - p.vx * 2.2, p.y - p.vy * 2.2);
-          ctx.stroke();
+          ctx.moveTo(p.x + p.vx * 0.45, p.y + p.vy * 0.45);
+          ctx.lineTo(p.x + nx, p.y + ny);
+          ctx.lineTo(tx, ty);
+          ctx.lineTo(p.x - nx, p.y - ny);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.shape === 'inkdrop') {
+          // Directional teardrop sumi-e ink splatter droplet!
+          const ang = Math.atan2(p.vy, p.vx);
+          const r = p.size * 0.55;
+          ctx.translate(p.x, p.y);
+          ctx.rotate(ang);
+          ctx.beginPath();
+          ctx.moveTo(r * 1.4, 0);
+          ctx.quadraticCurveTo(0, r * 0.95, -r * 2.2, 0);
+          ctx.quadraticCurveTo(0, -r * 0.95, r * 1.4, 0);
+          ctx.closePath();
+          ctx.fill();
+        } else if (p.shape === 'ember') {
+          // Glowing diamond spark
+          ctx.translate(p.x, p.y);
+          ctx.rotate(Math.atan2(p.vy, p.vx));
+          const r = p.size * 0.65;
+          ctx.beginPath();
+          ctx.moveTo(r * 1.5, 0);
+          ctx.lineTo(0, r * 0.7);
+          ctx.lineTo(-r * 1.5, 0);
+          ctx.lineTo(0, -r * 0.7);
+          ctx.closePath();
+          ctx.fill();
         } else if (p.shape === 'smoke') {
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * (1.2 - alpha * 0.3), 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size * (1.25 - alpha * 0.32), 0, Math.PI * 2);
           ctx.fill();
         } else {
           ctx.beginPath();
@@ -1627,35 +3283,40 @@
       for (let i = 0; i < IB.vfx.stamps.length; i++) {
         const s = IB.vfx.stamps[i];
         const progress = 1 - s.life / s.maxLife;
-        const scale = progress < 0.18 ? 1.55 - (progress / 0.18) * 0.55 : 1.0;
+        const scale = progress < 0.16 ? 1.65 - (progress / 0.16) * 0.65 : 1.0;
         const alpha = progress > 0.7 ? (1 - progress) / 0.3 : 1;
         ctx.save();
         ctx.translate(s.x, s.y);
+        ctx.rotate(s.tilt || 0);
         ctx.scale(scale, scale);
         ctx.globalAlpha = Math.max(0, alpha);
 
-        // Red/gold hanko seal square (adapts width for 2-kanji stamps like 見切 / 決着)
-        const halfW = s.kanji && s.kanji.length > 1 ? 32 : 24;
+        // Adaptive hanko seal box with crisp ink shadow & inner gold hairline
+        const halfW = s.kanji && s.kanji.length > 1 ? 34 : 26;
         ctx.fillStyle = '#141210';
-        ctx.fillRect(-halfW - 2, -26, halfW * 2 + 4, 52);
+        ctx.fillRect(-halfW - 3, -27, halfW * 2 + 6, 54);
         ctx.fillStyle = s.color;
         ctx.fillRect(-halfW, -24, halfW * 2, 48);
-        ctx.strokeStyle = '#F4EAD5';
-        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#F6EDD9';
+        ctx.lineWidth = 2.4;
         ctx.strokeRect(-halfW + 4, -20, halfW * 2 - 8, 40);
 
-        ctx.fillStyle = '#F4EAD5';
-        ctx.font = s.kanji && s.kanji.length > 1 ? 'bold 22px serif' : 'bold 28px serif';
+        ctx.fillStyle = '#FFF9EC';
+        ctx.font = s.kanji && s.kanji.length > 1 ? 'bold 23px serif' : 'bold 29px serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(s.kanji, 0, 1);
 
         if (s.sub) {
-          ctx.font = 'bold 14px monospace';
-          ctx.fillStyle = '#141210';
-          ctx.fillText(s.sub, 1, 38);
-          ctx.fillStyle = '#F4EAD5';
-          ctx.fillText(s.sub, 0, 37);
+          ctx.font = 'bold 13px monospace';
+          const tw = ctx.measureText(s.sub).width;
+          ctx.fillStyle = 'rgba(20, 18, 16, 0.84)';
+          ctx.fillRect(-tw * 0.5 - 8, 28, tw + 16, 20);
+          ctx.strokeStyle = s.color;
+          ctx.lineWidth = 1.5;
+          ctx.strokeRect(-tw * 0.5 - 8, 28, tw + 16, 20);
+          ctx.fillStyle = '#FFF6E0';
+          ctx.fillText(s.sub, 0, 38.5);
         }
         ctx.restore();
       }
@@ -1696,32 +3357,585 @@
         ctx.fillRect(0, 0, W, H);
         ctx.restore();
       }
-      // Subtle woodblock frame border
+      // Subtle woodblock ink vignette & frame border
       ctx.save();
-      ctx.strokeStyle = 'rgba(20, 18, 16, 0.72)';
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.36, W * 0.5, H * 0.5, W * 0.68);
+      vig.addColorStop(0, 'rgba(20, 18, 16, 0)');
+      vig.addColorStop(1, 'rgba(18, 15, 12, 0.24)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.strokeStyle = 'rgba(20, 18, 16, 0.78)';
       ctx.lineWidth = 10;
       ctx.strokeRect(5, 5, W - 10, H - 10);
       ctx.restore();
     }
 
-    drawSuperBanner(ctx, W, H, caster, move) {
-      ctx.save();
-      ctx.fillStyle = 'rgba(20, 18, 16, 0.85)';
-      ctx.fillRect(0, H * 0.34, W, 118);
-      ctx.fillStyle = '#C82820';
-      ctx.fillRect(0, H * 0.34, W, 5);
-      ctx.fillRect(0, H * 0.34 + 113, W, 5);
+    // =========================================================================
+    //  SIGNATURE CEL-SHADED SUPER ART CUT-IN BANNER & CLOSE-UP PORTRAIT
+    // =========================================================================
+    drawSuperBanner(ctx, W, H, caster, move, superFreeze, frame) {
+      if (!caster) return;
+      const isLeft = caster.playerIndex === 0;
+      const pal = caster.data.palette;
+      const bandTop = H * 0.23;
+      const bandH = 178;
+      // Snappy slide-in ease during initial frames of superFreeze (28 -> 0)
+      const progress = Math.min(1, (28 - (superFreeze || 0)) / 7);
+      const easeOut = 1 - Math.pow(1 - progress, 3);
+      const slideOffset = (1 - easeOut) * (isLeft ? -260 : 260);
 
+      ctx.save();
+
+      // 1. Angled full-width dark lacquer slash band
+      const skew = isLeft ? -16 : 16;
+      ctx.beginPath();
+      ctx.moveTo(-20, bandTop + skew);
+      ctx.lineTo(W + 20, bandTop - skew);
+      ctx.lineTo(W + 20, bandTop + bandH - skew);
+      ctx.lineTo(-20, bandTop + bandH + skew);
+      ctx.closePath();
+
+      const bandGrad = ctx.createLinearGradient(0, bandTop, W, bandTop);
+      if (isLeft) {
+        bandGrad.addColorStop(0, shadeHex(pal.primary, -0.45));
+        bandGrad.addColorStop(0.32, '#171416');
+        bandGrad.addColorStop(1, 'rgba(14, 12, 14, 0.94)');
+      } else {
+        bandGrad.addColorStop(0, 'rgba(14, 12, 14, 0.94)');
+        bandGrad.addColorStop(0.68, '#171416');
+        bandGrad.addColorStop(1, shadeHex(pal.primary, -0.45));
+      }
+      ctx.fillStyle = bandGrad;
+      ctx.fill();
+
+      // Clipped animated speed lines & oversized glowing Kanji watermark inside cut-in band
+      ctx.save();
+      ctx.clip();
+      const speedShift = ((frame || 0) * 34) % 340;
+      for (let i = 0; i < 16; i++) {
+        const ly = bandTop - 10 + i * 13;
+        const lx = ((i * 197 + speedShift * (isLeft ? 1 : -1)) % (W + 400)) - 200;
+        const lw = 110 + (i % 4) * 75;
+        ctx.fillStyle = i % 3 === 0 ? hexAlpha('#FFE28A', 0.22) : hexAlpha(pal.primary, 0.25);
+        ctx.fillRect(lx, ly, lw, i % 3 === 0 ? 3 : 2);
+      }
+
+      // Dramatic oversized Kanji watermark
+      ctx.fillStyle = hexAlpha('#E8B84B', 0.11);
+      ctx.font = 'bold 210px serif';
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#E8B84B';
-      ctx.font = 'bold 46px serif';
-      ctx.fillText(move.kanji + '  ·  ' + move.name, W * 0.5, H * 0.34 + 62);
-      ctx.fillStyle = '#F2E9D8';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(move.kanji, isLeft ? W * 0.66 : W * 0.34, bandTop + bandH * 0.52);
+
+      // 2. BESPOKE CEL-SHADED FIGHTER PORTRAIT CUT-IN WINDOW
+      const portW = 365;
+      const portX = (isLeft ? 48 : W - 48 - portW) + slideOffset;
+      const portY = bandTop - 16;
+      const portH = bandH + 32;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(portX + 28, portY);
+      ctx.lineTo(portX + portW, portY);
+      ctx.lineTo(portX + portW - 28, portY + portH);
+      ctx.lineTo(portX, portY + portH);
+      ctx.closePath();
+
+      // Portrait backdrop with dramatic radial lighting
+      const pBg = ctx.createRadialGradient(
+        portX + portW * 0.5,
+        portY + portH * 0.5,
+        24,
+        portX + portW * 0.5,
+        portY + portH * 0.5,
+        240
+      );
+      pBg.addColorStop(0, shadeHex(pal.primary, 0.12));
+      pBg.addColorStop(0.65, shadeHex(pal.primary, -0.32));
+      pBg.addColorStop(1, '#121010');
+      ctx.fillStyle = pBg;
+      ctx.fill();
+
+      ctx.save();
+      ctx.clip();
+      this.drawCutInPortrait(ctx, caster, portX + portW * 0.5, portY + portH * 0.54, isLeft ? 1 : -1, frame || 0);
+      ctx.restore();
+
+      // Slanted gold-foil cut-in portrait border
+      ctx.strokeStyle = '#FFE28A';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.restore(); // end main band clip
+
+      // Bold vermilion & gold double trim borders along top & bottom of cut-in slash
+      ctx.strokeStyle = '#C82820';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(-20, bandTop + skew);
+      ctx.lineTo(W + 20, bandTop - skew);
+      ctx.moveTo(-20, bandTop + bandH + skew);
+      ctx.lineTo(W + 20, bandTop + bandH - skew);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#FFE28A';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-20, bandTop + skew + 6);
+      ctx.lineTo(W + 20, bandTop - skew + 6);
+      ctx.moveTo(-20, bandTop + bandH + skew - 6);
+      ctx.lineTo(W + 20, bandTop + bandH - skew - 6);
+      ctx.stroke();
+
+      // 3. Calligraphic Super Art Typography & Non-Overlapping Hanko Seal
+      const titleStr = move.kanji + ' · ' + move.name;
+      ctx.font = 'bold 48px serif';
+      const titleW = ctx.measureText(titleStr).width;
+      const textCenterX = (isLeft ? W * 0.66 : W * 0.34) - slideOffset * 0.35;
+      const textCenterY = bandTop + bandH * 0.5;
+
+      // Embossed gold-foil Secret Art Kanji + Name
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#141210';
+      ctx.fillText(titleStr, textCenterX + 4, textCenterY - 14);
+      const titleGrad = ctx.createLinearGradient(0, textCenterY - 40, 0, textCenterY + 14);
+      titleGrad.addColorStop(0, '#FFF8D6');
+      titleGrad.addColorStop(0.5, '#F2C14E');
+      titleGrad.addColorStop(1, '#C98A28');
+      ctx.fillStyle = titleGrad;
+      ctx.fillText(titleStr, textCenterX, textCenterY - 18);
+
+      // Decorative gold ink divider line under title
+      const lineHalf = Math.min(260, titleW * 0.48);
+      ctx.strokeStyle = 'rgba(232, 184, 75, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(textCenterX - lineHalf, textCenterY + 12);
+      ctx.lineTo(textCenterX + lineHalf, textCenterY + 12);
+      ctx.stroke();
+
+      // Hanko seal cleanly positioned alongside subtitle (zero overlap with title text!)
+      const subText = `${caster.data.name}  ·  奥義 SECRET ART`;
       ctx.font = 'bold 16px monospace';
-      ctx.fillText(caster.data.name + ' SECRET ART', W * 0.5, H * 0.34 + 94);
+      const subW = ctx.measureText(subText).width;
+      const sealX = textCenterX - subW * 0.5 - 26;
+      const sealY = textCenterY + 38;
+      ctx.fillStyle = pal.primary;
+      ctx.fillRect(sealX - 15, sealY - 15, 30, 30);
+      ctx.strokeStyle = '#FFE28A';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(sealX - 15, sealY - 15, 30, 30);
+      ctx.fillStyle = '#FFF9EC';
+      ctx.font = 'bold 18px serif';
+      ctx.fillText(caster.data.kanji, sealX, sealY + 1);
+
+      ctx.font = 'bold 16px monospace';
+      ctx.fillStyle = '#F6EFE0';
+      ctx.fillText(subText, textCenterX + 12, sealY + 1);
+
       ctx.restore();
     }
 
+    // Procedural Cel-Shaded Dramatic Eye-Focus Fighter Portrait for Super Cut-Ins!
+    drawCutInPortrait(ctx, caster, cx, cy, dir, frame) {
+      const pal = caster.data.palette;
+      const id = caster.data.id;
+      const outline = '#12100F';
+
+      ctx.save();
+      ctx.translate(cx, cy + 8);
+      ctx.scale(dir, 1);
+
+      // Dramatic diagonal speed-gleam & dark ink hatching lines in portrait background
+      ctx.fillStyle = 'rgba(255, 240, 190, 0.14)';
+      ctx.beginPath();
+      ctx.moveTo(-210, -40);
+      ctx.lineTo(210, -105);
+      ctx.lineTo(210, -18);
+      ctx.lineTo(-210, 48);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.strokeStyle = 'rgba(18, 15, 14, 0.35)';
+      ctx.lineWidth = 2.5;
+      for (let h = -160; h <= 160; h += 26) {
+        ctx.beginPath();
+        ctx.moveTo(h, -110);
+        ctx.lineTo(h - 40, 110);
+        ctx.stroke();
+      }
+
+      // Dramatic shoulder & high haori collar silhouette framing lower portrait
+      ctx.fillStyle = shadeHex(pal.primary, -0.15);
+      ctx.strokeStyle = outline;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.moveTo(-175, 125);
+      ctx.quadraticCurveTo(-110, 52, -48, 46);
+      ctx.lineTo(68, 46);
+      ctx.quadraticCurveTo(130, 58, 175, 125);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Inner white juban collar
+      ctx.fillStyle = '#F4ECE0';
+      ctx.beginPath();
+      ctx.moveTo(-38, 46);
+      ctx.lineTo(18, 115);
+      ctx.lineTo(54, 46);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Sculpted anime/ukiyo-e 3/4 face & crisp angular jawline
+      const faceGrad = ctx.createLinearGradient(-72, -62, 74, 52);
+      faceGrad.addColorStop(0, shadeHex(pal.skin, -0.28));
+      faceGrad.addColorStop(0.5, pal.skin);
+      faceGrad.addColorStop(1, shadeHex(pal.skin, 0.16));
+      ctx.fillStyle = faceGrad;
+      ctx.beginPath();
+      ctx.moveTo(-64, -64);
+      ctx.lineTo(64, -64);
+      ctx.lineTo(74, -8);
+      ctx.lineTo(64, 24);
+      ctx.quadraticCurveTo(32, 62, -2, 66);
+      ctx.quadraticCurveTo(-48, 52, -68, 2);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sculpted cel shadow along temple, cheek & nose bridge
+      ctx.fillStyle = 'rgba(72, 42, 24, 0.3)';
+      ctx.beginPath();
+      ctx.moveTo(-66, -64);
+      ctx.lineTo(-14, -64);
+      ctx.quadraticCurveTo(-24, -4, -18, 62);
+      ctx.quadraticCurveTo(-50, 48, -68, 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Luminous gold rim light along cheek & jaw edge
+      ctx.strokeStyle = '#FFE8A0';
+      ctx.lineWidth = 3.6;
+      ctx.beginPath();
+      ctx.moveTo(68, -28);
+      ctx.lineTo(73, -8);
+      ctx.lineTo(63, 24);
+      ctx.quadraticCurveTo(34, 58, 4, 64);
+      ctx.stroke();
+
+      if (id === 'kaze') {
+        // Wind-whipped razor-sharp sumi hair locks sweeping across brow & shoulders
+        ctx.fillStyle = '#181614';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.moveTo(-88, 34);
+        ctx.lineTo(-136, -18);
+        ctx.lineTo(-92, -36);
+        ctx.lineTo(-124, -84);
+        ctx.lineTo(-52, -74);
+        ctx.lineTo(-28, -118);
+        ctx.lineTo(14, -82);
+        ctx.lineTo(78, -112);
+        ctx.lineTo(66, -56);
+        ctx.lineTo(106, -42);
+        ctx.lineTo(62, -26);
+        ctx.lineTo(-68, -28);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Vermilion hachimaki headband + gleaming brass forehead plate
+        ctx.fillStyle = pal.primary;
+        ctx.beginPath();
+        ctx.moveTo(-78, -62);
+        ctx.lineTo(78, -54);
+        ctx.lineTo(74, -26);
+        ctx.lineTo(-76, -34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#F3CA68';
+        ctx.beginPath();
+        ctx.moveTo(4, -55);
+        ctx.lineTo(48, -52);
+        ctx.lineTo(46, -30);
+        ctx.lineTo(2, -33);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Hair fringe lock sweeping over headband
+        ctx.fillStyle = '#181614';
+        ctx.beginPath();
+        ctx.moveTo(-36, -64);
+        ctx.lineTo(-14, -18);
+        ctx.lineTo(-6, -58);
+        ctx.closePath();
+        ctx.fill();
+
+        // Piercing intense anime/ukiyo-e warrior eye with luminous golden iris flare!
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-8, -8);
+        ctx.lineTo(54, -20);
+        ctx.lineTo(48, 6);
+        ctx.lineTo(-2, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.5;
+        ctx.stroke();
+        // Multi-layered crimson-gold iris + sharp pupil + white specular spark
+        ctx.fillStyle = '#1C1816';
+        ctx.beginPath();
+        ctx.arc(27, -7, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#E8A838';
+        ctx.beginPath();
+        ctx.arc(28, -7, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#141210';
+        ctx.beginPath();
+        ctx.arc(29, -7, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(24, -11, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Bold furrowed calligraphic eyebrow + nose ridge + fierce subtle smirk/grit stroke
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(-18, -22);
+        ctx.lineTo(58, -10);
+        ctx.stroke();
+        // Crisp nose shadow & determined battle mouth stroke (no boxy rectangle!)
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(42, 6);
+        ctx.lineTo(52, 22);
+        ctx.lineTo(44, 26);
+        ctx.stroke();
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(8, 38);
+        ctx.quadraticCurveTo(26, 33, 44, 39);
+        ctx.stroke();
+        // Intense eye-glint horizontal flare!
+        ctx.strokeStyle = 'rgba(255, 240, 178, 0.85)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(78, -14);
+        ctx.stroke();
+      } else if (id === 'tetsu') {
+        // Deep dramatic shadow under giant conical kasa + blazing twin amber eyes + horizontal anime gleam!
+        ctx.fillStyle = 'rgba(14, 12, 12, 0.88)';
+        ctx.beginPath();
+        ctx.moveTo(-72, -56);
+        ctx.lineTo(74, -56);
+        ctx.lineTo(68, 14);
+        ctx.lineTo(-70, 14);
+        ctx.closePath();
+        ctx.fill();
+
+        // Blazing amber eye + glowing flare
+        ctx.fillStyle = '#FFE478';
+        ctx.beginPath();
+        ctx.moveTo(2, -10);
+        ctx.lineTo(52, -18);
+        ctx.lineTo(46, -2);
+        ctx.lineTo(6, -2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(20, -12, 14, 5);
+        ctx.strokeStyle = 'rgba(255, 232, 130, 0.85)';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(-24, -9);
+        ctx.lineTo(95, -13);
+        ctx.stroke();
+
+        // Giant angled conical kasa straw hat slashing dramatically across top
+        const kasaGrad = ctx.createLinearGradient(-170, -68, 160, -34);
+        kasaGrad.addColorStop(0, '#7E6034');
+        kasaGrad.addColorStop(0.55, '#D4B470');
+        kasaGrad.addColorStop(1, '#F5E0A8');
+        ctx.fillStyle = kasaGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(-185, -34);
+        ctx.quadraticCurveTo(0, -60, 185, -28);
+        ctx.lineTo(0, -125);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(66, 46, 22, 0.52)';
+        ctx.lineWidth = 2.2;
+        for (const rx of [-110, -55, 0, 55, 110]) {
+          ctx.beginPath();
+          ctx.moveTo(0, -120);
+          ctx.lineTo(rx, -42);
+          ctx.stroke();
+        }
+        // Gleaming prayer beads across collar
+        for (let bx = -44; bx <= 50; bx += 28) {
+          ctx.fillStyle = '#E8B84B';
+          ctx.beginPath();
+          ctx.arc(bx, 62, 13, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+      } else if (id === 'hotaru') {
+        // Sleek contoured ninja cowl + crimson forehead ribbon + razor glowing amber kunoichi eye + sculpted cloth mask
+        ctx.fillStyle = '#181822';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(-4, -24, 76, Math.PI * 0.82, Math.PI * 2.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#C82820';
+        ctx.fillRect(-68, -56, 134, 18);
+        ctx.fillStyle = '#F2C96B';
+        ctx.fillRect(14, -54, 30, 14);
+
+        // Razor-sharp glowing amber eye
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(54, -22);
+        ctx.lineTo(48, 2);
+        ctx.lineTo(6, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#D98A24';
+        ctx.beginPath();
+        ctx.arc(29, -9, 8.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFF9DC';
+        ctx.beginPath();
+        ctx.arc(26, -12, 3, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sculpted lower face mask with cloth folds
+        ctx.fillStyle = pal.primary;
+        ctx.beginPath();
+        ctx.moveTo(-66, 8);
+        ctx.lineTo(68, 2);
+        ctx.lineTo(58, 66);
+        ctx.lineTo(-56, 66);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(20, 18, 16, 0.35)';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(-42, 24);
+        ctx.quadraticCurveTo(8, 32, 50, 20);
+        ctx.moveTo(-36, 44);
+        ctx.quadraticCurveTo(8, 50, 44, 40);
+        ctx.stroke();
+      } else {
+        // SUZAKU: Sculpted porcelain Kitsune fox mask close-up with glowing golden fox eye & crimson brushwork
+        ctx.fillStyle = '#181614';
+        ctx.beginPath();
+        ctx.moveTo(-60, -54);
+        ctx.quadraticCurveTo(-110, 18, -82, 112);
+        ctx.lineTo(-12, 72);
+        ctx.closePath();
+        ctx.fill();
+
+        const fGrad = ctx.createLinearGradient(-60, -90, 72, 48);
+        fGrad.addColorStop(0, '#DDD2BE');
+        fGrad.addColorStop(0.5, '#F9F3E6');
+        fGrad.addColorStop(1, '#FFFFFF');
+        ctx.fillStyle = fGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath();
+        ctx.moveTo(-58, -44);
+        ctx.lineTo(-38, -116);
+        ctx.lineTo(6, -58);
+        ctx.lineTo(48, -116);
+        ctx.lineTo(68, -40);
+        ctx.lineTo(78, 14);
+        ctx.lineTo(14, 58);
+        ctx.lineTo(-54, 16);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Crimson inner ears
+        ctx.fillStyle = '#C82820';
+        ctx.beginPath();
+        ctx.moveTo(-46, -54);
+        ctx.lineTo(-34, -96);
+        ctx.lineTo(-10, -60);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(20, -58);
+        ctx.lineTo(44, -96);
+        ctx.lineTo(56, -50);
+        ctx.closePath();
+        ctx.fill();
+
+        // Slanted fox eye with luminous golden gleam & crimson whisker strokes
+        ctx.fillStyle = '#141210';
+        ctx.beginPath();
+        ctx.moveTo(2, -12);
+        ctx.lineTo(56, -24);
+        ctx.lineTo(48, -4);
+        ctx.lineTo(8, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#FFE285';
+        ctx.beginPath();
+        ctx.arc(30, -12, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#C82820';
+        ctx.fillRect(0, -34, 52, 7);
+        ctx.fillRect(20, 8, 38, 7);
+        ctx.fillRect(28, 22, 28, 6);
+
+        ctx.fillStyle = '#E8B84B';
+        ctx.beginPath();
+        ctx.moveTo(14, -60);
+        ctx.lineTo(28, -44);
+        ctx.lineTo(14, -28);
+        ctx.lineTo(0, -44);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Dynamic diagonal blade sheen slashing across portrait corner
+      const glintShift = ((frame || 0) * 14) % 240;
+      ctx.strokeStyle = 'rgba(255, 250, 232, 0.72)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-165 + glintShift * 0.45, 105);
+      ctx.lineTo(165 + glintShift * 0.45, -85);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // =========================================================================
+    //  ARCADE HUD & WOODBLOCK CENTER CALLOUTS
+    // =========================================================================
     drawHUD(ctx, W, H, game) {
       const p1 = game.fighters[0];
       const p2 = game.fighters[1];
@@ -1758,11 +3972,11 @@
       ctx.fillText(roundLabel, W * 0.5, 98);
       ctx.restore();
 
-      // === HEALTH BARS (P1 drains right-to-left towards center, P2 drains left-to-right towards center) ===
+      // === HEALTH BARS ===
       this.drawFighterHUD(ctx, p1, 0, W * 0.5 - centerW * 0.5 - 12 - barW, barY, barW, barH, game);
       this.drawFighterHUD(ctx, p2, 1, W * 0.5 + centerW * 0.5 + 12, barY, barW, barH, game);
 
-      // === SPIRIT SUPER METERS (Bottom Corners) ===
+      // === SPIRIT SUPER METERS ===
       this.drawMeterHUD(ctx, p1, 0, 36, H - 54, 300, 18, game.frame);
       this.drawMeterHUD(ctx, p2, 1, W - 36 - 300, H - 54, 300, 18, game.frame);
 
@@ -1801,13 +4015,12 @@
       const dispRatio = Math.max(0, f.displayHp / f.data.maxHp);
 
       ctx.save();
-      // Ink backing frame
       ctx.fillStyle = '#181614';
       ctx.fillRect(x - 4, y - 4, w + 8, h + 8);
       ctx.fillStyle = '#2B2622';
       ctx.fillRect(x, y, w, h);
 
-      // Delayed damage trail (vermilion)
+      // Delayed damage trail
       ctx.fillStyle = '#C82820';
       if (isP1) {
         ctx.fillRect(x + w * (1 - dispRatio), y, w * dispRatio, h);
@@ -1815,17 +4028,21 @@
         ctx.fillRect(x, y, w * dispRatio, h);
       }
 
-      // Actual HP fill (authentic ukiyo-e mineral pigments: Imperial Ochre Gold P1, Rokusho Verdigris Jade P2)
-      const hpColor = hpRatio < 0.25 ? '#E0422A' : isP1 ? '#E0A832' : '#3C846E';
-      ctx.fillStyle = hpColor;
+      // Actual HP fill with subtle cel top-highlight bevel
+      const hpBase = hpRatio < 0.25 ? '#E0422A' : isP1 ? '#E0A832' : '#3C846E';
+      const hpGrad = ctx.createLinearGradient(0, y, 0, y + h);
+      hpGrad.addColorStop(0, shadeHex(hpBase, 0.22));
+      hpGrad.addColorStop(0.45, hpBase);
+      hpGrad.addColorStop(1, shadeHex(hpBase, -0.22));
+      ctx.fillStyle = hpGrad;
       if (isP1) {
         ctx.fillRect(x + w * (1 - hpRatio), y, w * hpRatio, h);
       } else {
         ctx.fillRect(x, y, w * hpRatio, h);
       }
 
-      // Subtle segment notches every 25%
-      ctx.fillStyle = 'rgba(20, 18, 16, 0.26)';
+      // Segment notches every 25%
+      ctx.fillStyle = 'rgba(20, 18, 16, 0.28)';
       for (let q = 1; q <= 3; q++) {
         ctx.fillRect(x + (w * q) / 4, y, 2, h);
       }
@@ -1866,7 +4083,7 @@
       if (game.superFreeze > 0) {
         ctx.fillStyle = '#F4EAD5';
       } else {
-        ctx.strokeStyle = 'rgba(244, 234, 213, 0.85)';
+        ctx.strokeStyle = 'rgba(244, 234, 213, 0.88)';
         ctx.lineWidth = 3.5;
         ctx.strokeText(labelText, labelX, labelY);
         ctx.fillStyle = '#141210';
@@ -1907,8 +4124,16 @@
       ctx.fillStyle = '#2B2622';
       ctx.fillRect(x, y, w, h);
 
-      const pulse = full ? 0.8 + Math.sin(frame * 0.25) * 0.2 : 1;
-      ctx.fillStyle = full ? `rgba(232, 184, 75, ${pulse})` : '#C82820';
+      const pulse = full ? 0.82 + Math.sin(frame * 0.25) * 0.18 : 1;
+      const mGrad = ctx.createLinearGradient(0, y, 0, y + h);
+      if (full) {
+        mGrad.addColorStop(0, `rgba(255, 240, 170, ${pulse})`);
+        mGrad.addColorStop(1, `rgba(218, 158, 42, ${pulse})`);
+      } else {
+        mGrad.addColorStop(0, '#E24432');
+        mGrad.addColorStop(1, '#9E1D16');
+      }
+      ctx.fillStyle = mGrad;
       if (isP1) {
         ctx.fillRect(x, y, w * ratio, h);
       } else {
@@ -1917,7 +4142,7 @@
 
       ctx.font = 'bold 12px monospace';
       ctx.textAlign = isP1 ? 'left' : 'right';
-      ctx.fillStyle = full ? '#E8B84B' : '#F4EAD5';
+      ctx.fillStyle = full ? '#FFE084' : '#F4EAD5';
       const label = full
         ? `奥義 SUPER READY! (${isP1 ? 'S+R or G+R' : '↓+I or K+I'})`
         : `SPIRIT ${Math.floor(f.meter)}%`;
@@ -1929,13 +4154,16 @@
       ctx.save();
       ctx.textAlign = align;
       ctx.fillStyle = '#141210';
-      ctx.font = 'bold 44px serif';
+      ctx.font = 'bold 46px serif';
       ctx.fillText(`${count} HIT!`, x + 3, y + 3);
       ctx.fillStyle = color;
       ctx.fillText(`${count} HIT!`, x, y);
+      ctx.strokeStyle = '#FFF5DD';
+      ctx.lineWidth = 1.2;
+      ctx.strokeText(`${count} HIT!`, x, y);
       ctx.font = 'bold 15px monospace';
       ctx.fillStyle = '#141210';
-      ctx.fillText(`${dmg} DMG`, x, y + 24);
+      ctx.fillText(`${dmg} DMG`, x, y + 25);
       ctx.restore();
     }
 
@@ -1944,29 +4172,56 @@
       const alpha = timer < 12 ? timer / 12 : 1;
       ctx.globalAlpha = alpha;
 
-      // Ink brushstroke ribbon across middle
-      ctx.fillStyle = 'rgba(20, 18, 16, 0.88)';
-      ctx.fillRect(0, H * 0.4 - 46, W, 118);
-      ctx.fillStyle = '#C82820';
-      ctx.fillRect(0, H * 0.4 - 46, W, 5);
-      ctx.fillRect(0, H * 0.4 + 67, W, 5);
+      const by = H * 0.36 - 44;
+      const bh = 124;
+
+      // Bold brush-slashed dark lacquer ribbon
+      ctx.fillStyle = 'rgba(18, 15, 14, 0.9)';
+      ctx.beginPath();
+      ctx.moveTo(0, by + 6);
+      ctx.lineTo(W, by - 6);
+      ctx.lineTo(W, by + bh - 6);
+      ctx.lineTo(0, by + bh + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Vermilion & gold double trim borders
+      ctx.strokeStyle = '#C82820';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.moveTo(0, by + 6);
+      ctx.lineTo(W, by - 6);
+      ctx.moveTo(0, by + bh + 6);
+      ctx.lineTo(W, by + bh - 6);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(232, 184, 75, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0, by + 13);
+      ctx.lineTo(W, by + 1);
+      ctx.moveTo(0, by + bh - 1);
+      ctx.lineTo(W, by + bh - 13);
+      ctx.stroke();
 
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
       if (kanji) {
-        ctx.fillStyle = '#C82820';
+        ctx.fillStyle = '#E0382C';
         ctx.font = 'bold 34px serif';
-        ctx.fillText(kanji, W * 0.5, H * 0.4 - 16);
+        ctx.fillText(kanji, W * 0.5, by + 30);
       }
-      ctx.fillStyle = '#F4EAD5';
-      ctx.font = 'bold 52px serif';
-      ctx.fillText(text, W * 0.5, H * 0.4 + 24);
+      ctx.fillStyle = '#141210';
+      ctx.font = 'bold 54px serif';
+      ctx.fillText(text, W * 0.5 + 3, by + 73);
+      ctx.fillStyle = '#FFF7E6';
+      ctx.fillText(text, W * 0.5, by + 70);
 
       if (sub) {
-        ctx.fillStyle = '#E8B84B';
+        ctx.fillStyle = '#F2C96B';
         ctx.font = 'bold 15px monospace';
-        ctx.fillText(sub, W * 0.5, H * 0.4 + 54);
+        ctx.fillText(sub, W * 0.5, by + 105);
       }
       ctx.restore();
     }

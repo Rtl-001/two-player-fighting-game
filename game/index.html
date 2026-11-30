@@ -73,9 +73,18 @@
       max-height: calc((100vw - 10px) * 9 / 16);
     }
 
-    /* Simplified Title Screen layout */
+    /* Simplified Title Screen layout — showcases brand cover + big PLAY while keeping warriors & stage visible below */
+    #overlayTitle {
+      background: radial-gradient(ellipse at 50% 62%, rgba(20, 16, 14, 0.14) 0%, rgba(16, 13, 11, 0.5) 100%);
+      align-items: flex-start;
+      padding-top: 26px;
+    }
+
     .title-panel {
-      max-width: 640px;
+      max-width: 580px;
+      padding: 16px 20px;
+      background: linear-gradient(180deg, #F7F0E1 0%, #EFE4CE 100%);
+      box-shadow: 7px 7px 0 var(--ink), 0 14px 32px rgba(0, 0, 0, 0.42);
       transition: max-width 0.16s ease;
     }
 
@@ -85,28 +94,36 @@
 
     .play-hero {
       width: 100%;
-      padding: 18px 20px;
+      padding: 14px 20px;
       font-size: 26px;
-      letter-spacing: 0.22em;
-      margin-bottom: 12px;
+      letter-spacing: 0.24em;
+      margin-bottom: 10px;
+      background: linear-gradient(180deg, #D93428 0%, #B8211A 100%);
+      position: relative;
+      box-shadow: 4px 4px 0 var(--ink), inset 0 1px 0 rgba(255, 232, 180, 0.42);
+    }
+
+    .play-hero:hover {
+      background: linear-gradient(180deg, #E53D30 0%, #A61C15 100%);
     }
 
     .play-hero small {
       font-size: 11px;
       letter-spacing: 0.12em;
       margin-top: 2px;
+      color: #FFF2D2;
     }
 
     .title-secondary-row {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 8px;
-      margin-bottom: 4px;
+      margin-bottom: 2px;
     }
 
     .title-secondary-row .btn-wood {
       font-size: 12px;
-      padding: 9px 6px;
+      padding: 8px 6px;
       box-shadow: 3px 3px 0 var(--ink);
     }
 
