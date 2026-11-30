@@ -81,7 +81,7 @@
     }
 
     .title-panel {
-      max-width: 580px;
+      max-width: 636px;
       padding: 16px 20px;
       background: linear-gradient(180deg, #F7F0E1 0%, #EFE4CE 100%);
       box-shadow: 7px 7px 0 var(--ink), 0 14px 32px rgba(0, 0, 0, 0.42);
@@ -147,15 +147,26 @@
 
     .title-secondary-row {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
       margin-bottom: 2px;
     }
 
     .title-secondary-row .btn-wood {
-      font-size: 12px;
-      padding: 8px 6px;
+      font-size: 11.5px;
+      padding: 8px 5px;
       box-shadow: 3px 3px 0 var(--ink);
+    }
+
+    .btn-wood.trials-btn {
+      background: #2C2232;
+      color: #FFE39C;
+      border-color: var(--ink);
+    }
+
+    .btn-wood.trials-btn:hover {
+      background: #43324D;
+      color: #FFF4D2;
     }
 
     .controls-drawer {
@@ -506,23 +517,23 @@
     }
 
     .select-panel {
-      max-width: 1210px;
-      padding: 14px 18px;
+      max-width: 1236px;
+      padding: 12px 15px;
       background: linear-gradient(180deg, #F6EFE0 0%, #EDE1CA 100%);
     }
 
     .select-grid {
       display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 9px;
-      margin: 9px 0 11px;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 7px;
+      margin: 8px 0 10px;
     }
 
     .fighter-card {
       background: #EFE4CE;
       border: 3px solid var(--ink);
       box-shadow: 4px 4px 0 var(--ink);
-      padding: 7px 7px 8px;
+      padding: 6px 6px 7px;
       cursor: pointer;
       position: relative;
       display: flex;
@@ -562,33 +573,33 @@
 
     .fc-weapon-pill {
       position: absolute;
-      left: 5px;
-      bottom: 5px;
+      left: 4px;
+      bottom: 4px;
       background: rgba(20, 18, 16, 0.88);
       color: #FFE39C;
       font-family: var(--mono);
-      font-size: 8.5px;
+      font-size: 7.6px;
       font-weight: 800;
-      padding: 2px 5px;
-      letter-spacing: 0.04em;
+      padding: 2px 4px;
+      letter-spacing: 0.03em;
       border: 1px solid rgba(232, 184, 75, 0.55);
     }
 
     .fc-head {
       display: flex;
       align-items: center;
-      gap: 7px;
-      margin-bottom: 5px;
+      gap: 6px;
+      margin-bottom: 4px;
     }
 
     .fc-kanji {
-      width: 31px;
-      height: 31px;
+      width: 28px;
+      height: 28px;
       display: flex;
       align-items: center;
       justify-content: center;
       color: var(--washi);
-      font-size: 18px;
+      font-size: 16px;
       font-weight: 900;
       border: 2px solid var(--ink);
       box-shadow: 2px 2px 0 var(--ink);
@@ -596,27 +607,27 @@
     }
 
     .fc-name {
-      font-size: 15px;
+      font-size: 13.5px;
       font-weight: 900;
-      letter-spacing: 0.07em;
+      letter-spacing: 0.06em;
       line-height: 1.05;
     }
 
     .fc-arch {
       font-family: var(--mono);
-      font-size: 8.8px;
+      font-size: 8px;
       font-weight: 800;
       color: var(--vermilion);
-      letter-spacing: 0.03em;
+      letter-spacing: 0.02em;
     }
 
     .fc-bio {
       font-family: var(--mono);
-      font-size: 9.2px;
-      line-height: 1.3;
-      margin-bottom: 6px;
+      font-size: 8.6px;
+      line-height: 1.28;
+      margin-bottom: 5px;
       color: var(--ink-soft);
-      min-height: 35px;
+      min-height: 36px;
     }
 
     .fc-stats {
@@ -895,6 +906,234 @@
       color: var(--gold-bright);
     }
 
+    /* Combo Trials Overlay */
+    #overlayTrials {
+      padding: 14px 18px;
+      background: rgba(16, 14, 12, 0.74);
+    }
+
+    .trials-panel {
+      max-width: 1080px;
+      padding: 14px 18px;
+      background: linear-gradient(180deg, #F7F0E1 0%, #ECE0C9 100%);
+    }
+
+    .trials-tabs {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 6px;
+      margin: 8px 0 11px;
+    }
+
+    .trial-ftab {
+      font-family: var(--mono);
+      background: var(--washi-dark);
+      border: 2.5px solid var(--ink);
+      box-shadow: 2.5px 2.5px 0 var(--ink);
+      padding: 5px 6px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 5px;
+      transition: transform 0.08s, background 0.1s;
+    }
+
+    .trial-ftab:hover {
+      background: #F6E5BF;
+    }
+
+    .trial-ftab.active {
+      background: var(--ink);
+      color: var(--washi);
+      box-shadow: 2.5px 2.5px 0 var(--vermilion);
+    }
+
+    .trial-ftab .tf-k {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--serif);
+      font-weight: 900;
+      font-size: 13px;
+      color: var(--washi);
+      border: 1.5px solid var(--ink);
+      flex-shrink: 0;
+    }
+
+    .trial-ftab .tf-name {
+      font-size: 11px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+    }
+
+    .trial-ftab .tf-prog {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 4px;
+      background: rgba(20, 18, 16, 0.14);
+      border: 1px solid rgba(20, 18, 16, 0.35);
+    }
+
+    .trial-ftab.active .tf-prog {
+      background: rgba(255, 227, 156, 0.18);
+      border-color: var(--gold-bright);
+      color: var(--gold-bright);
+    }
+
+    .trial-ftab.all-done .tf-prog {
+      background: #2E7D4F;
+      border-color: #141210;
+      color: #FFF7E8;
+    }
+
+    .trials-body {
+      display: grid;
+      grid-template-columns: 230px 1fr;
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .trials-fighter-side {
+      background: #E8DAC0;
+      border: 3px solid var(--ink);
+      box-shadow: 4px 4px 0 var(--ink);
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .trials-fighter-canvas {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      display: block;
+    }
+
+    .trials-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .trial-card {
+      background: #F4EAD6;
+      border: 3px solid var(--ink);
+      box-shadow: 3.5px 3.5px 0 var(--ink);
+      padding: 9px 12px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: transform 0.08s, background 0.1s;
+    }
+
+    .trial-card:hover {
+      background: #FFF6E4;
+      transform: translate(-1px, -1px);
+      box-shadow: 4.5px 4.5px 0 var(--ink);
+    }
+
+    .trial-card.selected {
+      outline: 3px solid var(--vermilion);
+      outline-offset: 1px;
+    }
+
+    .trial-card.cleared {
+      border-color: #215A38;
+      background: #EAF4E8;
+    }
+
+    .trial-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .trial-tier-pill {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 900;
+      padding: 2px 7px;
+      background: var(--ink);
+      color: var(--gold-bright);
+      letter-spacing: 0.06em;
+    }
+
+    .trial-title-txt {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: 0.04em;
+      color: var(--ink);
+    }
+
+    .trial-status-pill {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border: 2px solid var(--ink);
+      background: var(--washi-dark);
+      color: var(--ink-soft);
+    }
+
+    .trial-status-pill.done {
+      background: #2E7D4F;
+      color: #FFF7E8;
+      border-color: var(--ink);
+    }
+
+    .trial-seq-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 800;
+    }
+
+    .trial-step-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--ink);
+      color: var(--washi);
+      padding: 3px 7px;
+      border: 1.5px solid var(--ink);
+    }
+
+    .trial-step-chip .sk {
+      background: var(--gold-bright);
+      color: var(--ink);
+      padding: 0 4px;
+      font-weight: 900;
+    }
+
+    .trial-arrow {
+      color: var(--vermilion);
+      font-weight: 900;
+    }
+
+    .trial-tip-line {
+      font-family: var(--mono);
+      font-size: 10px;
+      color: var(--ink-soft);
+    }
+
+    .trial-tb-group {
+      display: none;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .trial-tb-group.visible {
+      display: inline-flex;
+    }
+
     /* Match Over & Pause modal */
     .modal-narrow {
       max-width: 560px;
@@ -976,6 +1215,12 @@
         <span>INKBLADE · 墨刃</span>
       </div>
       <div class="toolbar">
+        <span id="trialTbGroup" class="trial-tb-group">
+          <button id="btnTrialPrev" class="tb-btn" title="Previous Trial (P)">◀ PREV</button>
+          <button id="btnTrialNext" class="tb-btn" title="Next Trial (N)">NEXT ▶</button>
+          <button id="btnTrialReset" class="tb-btn" title="Reset Positions (Tab)">RESET [TAB]</button>
+          <button id="btnTrialList" class="tb-btn active" title="Open Trial List (L)">TRIALS [L]</button>
+        </span>
         <button id="btnToggleCpu" class="tb-btn active" title="Switch Player 2 between CPU and Local Human">P2: CPU</button>
         <button id="btnDiff" class="tb-btn" title="Cycle CPU difficulty">AI: ROOKIE</button>
         <button id="btnHitbox" class="tb-btn" title="Toggle Hitbox/Hurtbox overlay (B)">HITBOX: OFF</button>
@@ -1002,8 +1247,8 @@
                 </div>
               </div>
               <div class="title-badge">
-                5 WARRIORS · 4 STAGES<br />
-                1P VS CPU &amp; 2P LOCAL<br />
+                6 WARRIORS · 4 STAGES<br />
+                5 MODES · 18 TRIALS<br />
                 100% OFFLINE · 60 FPS
               </div>
             </div>
@@ -1024,17 +1269,21 @@
                 <span>2P VERSUS</span>
                 <small>LOCAL DUEL</small>
               </button>
+              <button id="btnTrials" class="btn-wood trials-btn">
+                <span>TRIALS</span>
+                <small>18 COMBOS</small>
+              </button>
               <button id="btnOpenSelect" class="btn-wood">
                 <span>WARRIORS</span>
-                <small>ROSTER &amp; STAGES</small>
+                <small>6 FIGHTERS</small>
               </button>
               <button id="btnTraining" class="btn-wood">
                 <span>DOJO</span>
-                <small>TRAINING</small>
+                <small>FRAME LAB</small>
               </button>
               <button id="btnToggleControls" class="btn-wood" aria-expanded="false">
                 <span>CONTROLS ▾</span>
-                <small>KEYS &amp; MOVES</small>
+                <small>KEYS</small>
               </button>
             </div>
 
@@ -1075,7 +1324,7 @@
               <div>
                 <h2 style="font-size:24px;letter-spacing:0.12em;">WARRIORS · 武者名簿</h2>
                 <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
-                  5 DISTINCT WEAPON MASTERS · PICK <span id="selectTurnLabel">PLAYER 1</span>
+                  6 DISTINCT WEAPON MASTERS · PICK <span id="selectTurnLabel">PLAYER 1</span>
                 </div>
               </div>
               <div class="opt-group">
@@ -1100,6 +1349,7 @@
                 <button id="btnSelLadder" class="tb-btn">LADDER 5</button>
                 <button id="btnSel2p" class="tb-btn">2P LOCAL</button>
                 <button id="btnSelTrain" class="tb-btn">DOJO</button>
+                <button id="btnSelTrials" class="tb-btn">TRIALS</button>
               </div>
             </div>
             <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:9px;">
@@ -1185,6 +1435,54 @@
             </div>
           </div>
         </section>
+
+        <!-- COMBO TRIALS SELECTION OVERLAY -->
+        <section id="overlayTrials" class="overlay" aria-label="Combo Trials">
+          <div class="scroll-panel trials-panel">
+            <div class="title-header" style="margin-bottom:8px;padding-bottom:8px;">
+              <div>
+                <h2 style="font-size:24px;letter-spacing:0.12em;">COMBO TRIALS · 連招試練</h2>
+                <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
+                  6 WARRIORS · 18 REAL CANCEL COMBOS · PICK WARRIOR &amp; TRIAL
+                </div>
+              </div>
+              <div id="trialsTotalBadge" class="title-badge" style="text-align:center;">
+                CLEARED: 0 / 18
+              </div>
+            </div>
+
+            <div id="trialsFighterTabs" class="trials-tabs"></div>
+
+            <div class="trials-body">
+              <div class="trials-fighter-side">
+                <canvas id="trialsFighterCanvas" class="trials-fighter-canvas" width="240" height="180"></canvas>
+                <div style="display:flex;align-items:center;gap:7px;">
+                  <div id="trialsFighterKanji" class="fc-kanji" style="background:#C82820;">風</div>
+                  <div>
+                    <div id="trialsFighterName" class="fc-name" style="font-size:16px;">KAZE</div>
+                    <div id="trialsFighterArch" class="fc-arch">ALL-ROUNDER</div>
+                  </div>
+                </div>
+                <div id="trialsFighterWeapon" style="font-family:var(--mono);font-size:10px;font-weight:800;color:var(--ink-soft);">KATANA · 紅蓮斬</div>
+                <div id="trialsFighterProgress" style="font-family:var(--mono);font-size:11px;font-weight:900;background:var(--ink);color:var(--gold-bright);padding:5px 8px;text-align:center;">
+                  TRIALS CLEARED: 0 / 3
+                </div>
+              </div>
+              <div id="trialsCardList" class="trials-list"></div>
+            </div>
+
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:9px;border-top:2px solid var(--ink);">
+              <div style="font-family:var(--mono);font-size:10.5px;color:var(--ink-soft);font-weight:700;">
+                Click any Trial card to begin immediately · Press <kbd>L</kbd> in Dojo to return here
+              </div>
+              <div style="display:flex;gap:8px;">
+                <button id="btnTrialsBackTitle" class="tb-btn" style="padding:7px 14px;">TITLE</button>
+                <button id="btnTrialsWarriors" class="tb-btn" style="padding:7px 14px;">WARRIORS</button>
+                <button id="btnTrialsLaunch" class="tb-btn active" style="padding:7px 22px;font-size:13px;">START TRIAL!</button>
+              </div>
+            </div>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -1204,6 +1502,7 @@
   <script src="src/renderer.js"></script>
   <script src="src/game.js"></script>
   <script src="src/ladder.js"></script>
+  <script src="src/trials.js"></script>
   <script>
     (function () {
       'use strict';
@@ -1213,6 +1512,7 @@
       const overlays = {
         title: document.getElementById('overlayTitle'),
         select: document.getElementById('overlaySelect'),
+        trials: document.getElementById('overlayTrials'),
         paused: document.getElementById('overlayPause'),
         matchOver: document.getElementById('overlayMatchOver'),
         ladderClear: document.getElementById('overlayLadderClear'),
@@ -1229,6 +1529,7 @@
       const btnHitbox = document.getElementById('btnHitbox');
       const btnBgm = document.getElementById('btnBgm');
       const btnMute = document.getElementById('btnMute');
+      const trialTbGroup = document.getElementById('trialTbGroup');
 
       const btnRematch = document.getElementById('btnRematch');
       const btnOverSelect = document.getElementById('btnOverSelect');
@@ -1238,12 +1539,16 @@
       const diffs = ['rookie', 'master', 'demon'];
       let diffIdx = 0; // Default Rookie so first-time players/judges have an approachable opening duel
       IB.cpu.setDifficulty(diffs[diffIdx]);
-      let selectMode = 'cpu'; // 'cpu' | 'ladder' | 'versus' | 'training'
+      let selectMode = 'cpu'; // 'cpu' | 'ladder' | 'versus' | 'training' | 'trials'
       let selectSlot = 0; // 0 = P1, 1 = P2
       let selP1 = 0;
       let selP2 = 1;
       let selStage = 0;
+      let trialMenuFighterIdx = 0;
+      let trialMenuTrialIdx = 0;
       let lastLadderOutcome = null;
+      let ladder = null;
+      let trials = null;
 
       function showOverlay(name) {
         for (const k of Object.keys(overlays)) {
@@ -1257,6 +1562,8 @@
       }
 
       function syncTopbar(g) {
+        const inTrials = !!(trials && trials.active && g.screen === 'playing');
+        if (trialTbGroup) trialTbGroup.classList.toggle('visible', inTrials);
         btnToggleCpu.textContent = g.p2IsCpu ? 'P2: CPU' : 'P2: HUMAN';
         btnToggleCpu.classList.toggle('active', g.p2IsCpu);
         const diffLabel = IB.cpu.difficulty.toUpperCase();
@@ -1309,13 +1616,17 @@
         }
       }
 
-      let ladder = null;
-
       function abortLadderIfActive() {
         if (ladder && ladder.active) {
           ladder.abort();
           lastLadderOutcome = null;
           IB.cpu.setDifficulty(diffs[diffIdx]);
+        }
+      }
+
+      function abortTrialsIfActive() {
+        if (trials && trials.active) {
+          trials.abort();
         }
       }
 
@@ -1326,6 +1637,7 @@
           } else if (screen === 'paused') {
             const pauseSub = document.getElementById('pauseSub');
             const restartBtn = document.getElementById('btnRestartRound');
+            const selectBtn = document.getElementById('btnPauseSelect');
             if (ladder && ladder.active) {
               const cur = ladder.getCurrentEntry();
               const opp = cur ? IB.FIGHTERS[cur.opponentIdx] : null;
@@ -1334,10 +1646,23 @@
                 : 'ARCADE LADDER IN PROGRESS';
               restartBtn.querySelector('span').textContent = 'RETRY STAGE';
               restartBtn.querySelector('small').textContent = 'RESET BOUT';
+              selectBtn.querySelector('span').textContent = 'WARRIORS';
+              selectBtn.querySelector('small').textContent = 'CHANGE PICK';
+            } else if (trials && trials.active) {
+              const ts = trials.getHudStatus();
+              pauseSub.textContent = ts
+                ? `COMBO TRIAL ${ts.trialNum}/${ts.trialTotal} · ${ts.fighterName} · ${ts.name}`
+                : 'COMBO TRIALS IN PROGRESS';
+              restartBtn.querySelector('span').textContent = 'RESET TRIAL';
+              restartBtn.querySelector('small').textContent = 'RESET POSITION';
+              selectBtn.querySelector('span').textContent = 'TRIAL LIST';
+              selectBtn.querySelector('small').textContent = 'PICK TRIAL';
             } else {
               pauseSub.textContent = 'Tip: Double-tap Left/Right to Dash · Tap Block right before hit to Mikiri Parry!';
               restartBtn.querySelector('span').textContent = 'REMATCH';
               restartBtn.querySelector('small').textContent = 'RESET SCORE';
+              selectBtn.querySelector('span').textContent = 'WARRIORS';
+              selectBtn.querySelector('small').textContent = 'CHANGE PICK';
             }
             showOverlay('paused');
           } else if (screen === 'matchOver') {
@@ -1399,10 +1724,18 @@
       });
 
       ladder = new IB.LadderController(game);
+      trials = new IB.TrialsController(game, {
+        onUpdate(evt) {
+          if (evt === 'clear' || evt === 'start' || evt === 'abort') {
+            syncTopbar(game);
+          }
+        },
+      });
 
       // Expose clean inspection handles for verification
       window.__INKBLADE__ = game;
       window.__INKBLADE_LADDER__ = ladder;
+      window.__INKBLADE_TRIALS__ = trials;
 
       const WEAPON_LABELS = {
         kaze: 'KATANA · 紅蓮斬',
@@ -1410,6 +1743,7 @@
         hotaru: 'DUAL KUNAI · 影分身',
         suzaku: 'NAGINATA · 朱雀燎',
         yuki: 'FROST NAGINATA · 白銀絶',
+        genjo: 'SHAKUJO · 金剛輪',
       };
 
       function statBarHtml(label, val, color) {
@@ -1420,13 +1754,124 @@
         return `<div class="fc-stat-row"><span class="fc-stat-label">${label}</span><div class="fc-stat-segs">${segs}</div></div>`;
       }
 
+      // Render Combo Trials selection overlay (6 fighter tabs + 3 trial cards with sequence & checkmark status)
+      function renderTrialsOverlay() {
+        const total = trials.getTotalCompletion();
+        const totalBadge = document.getElementById('trialsTotalBadge');
+        if (totalBadge) totalBadge.textContent = `CLEARED: ${total.done} / ${total.total}`;
+
+        const tabsEl = document.getElementById('trialsFighterTabs');
+        tabsEl.innerHTML = '';
+        IB.FIGHTERS.forEach((f, idx) => {
+          const prog = trials.getFighterCompletion(idx);
+          const tab = document.createElement('button');
+          tab.type = 'button';
+          tab.className =
+            'trial-ftab' +
+            (idx === trialMenuFighterIdx ? ' active' : '') +
+            (prog.done >= prog.total && prog.total > 0 ? ' all-done' : '');
+          tab.innerHTML = `
+            <span style="display:inline-flex;align-items:center;gap:5px;">
+              <span class="tf-k" style="background:${f.palette.primary}">${f.kanji}</span>
+              <span class="tf-name">${f.name}</span>
+            </span>
+            <span class="tf-prog">${prog.done}/${prog.total}</span>
+          `;
+          tab.addEventListener('click', () => {
+            IB.sound.init();
+            IB.sound.uiClick();
+            trialMenuFighterIdx = idx;
+            trialMenuTrialIdx = 0;
+            selP1 = idx;
+            renderTrialsOverlay();
+          });
+          tabsEl.appendChild(tab);
+        });
+
+        const f = IB.FIGHTERS[trialMenuFighterIdx] || IB.FIGHTERS[0];
+        const fProg = trials.getFighterCompletion(trialMenuFighterIdx);
+        const fCanvas = document.getElementById('trialsFighterCanvas');
+        if (fCanvas && game.renderer && game.renderer.renderRosterCard) {
+          game.renderer.renderRosterCard(fCanvas, trialMenuFighterIdx);
+        }
+        const kanjiEl = document.getElementById('trialsFighterKanji');
+        kanjiEl.textContent = f.kanji;
+        kanjiEl.style.background = f.palette.primary;
+        document.getElementById('trialsFighterName').textContent = f.name;
+        document.getElementById('trialsFighterArch').textContent = f.archetype;
+        document.getElementById('trialsFighterWeapon').textContent = WEAPON_LABELS[f.id] || f.weapon.toUpperCase();
+        document.getElementById('trialsFighterProgress').textContent = `TRIALS CLEARED: ${fProg.done} / ${fProg.total}`;
+
+        const listEl = document.getElementById('trialsCardList');
+        listEl.innerHTML = '';
+        const list = trials.getTrialsForFighter(trialMenuFighterIdx);
+        list.forEach((tr, tIdx) => {
+          const done = trials.isCompleted(tr.id);
+          const steps = trials.describeSteps(trialMenuFighterIdx, tr);
+          const card = document.createElement('div');
+          card.className =
+            'trial-card' +
+            (tIdx === trialMenuTrialIdx ? ' selected' : '') +
+            (done ? ' cleared' : '');
+          const seqHtml = steps
+            .map(
+              (st) =>
+                `<span class="trial-step-chip"><span class="sk">${st.input}</span><span>${st.kanji} ${st.name}</span></span>`
+            )
+            .join('<span class="trial-arrow">→</span>');
+          card.innerHTML = `
+            <div class="trial-card-top">
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="trial-tier-pill">TRIAL ${tr.num} · ${tr.tierJp} ${tr.tier}</span>
+                <span class="trial-title-txt">${tr.name} (${tr.nameJp})</span>
+              </div>
+              <span class="trial-status-pill${done ? ' done' : ''}">${done ? '✓ CLEARED' : '○ TRY'}</span>
+            </div>
+            <div class="trial-seq-row">${seqHtml}</div>
+            <div class="trial-tip-line">${tr.tip}</div>
+          `;
+          card.addEventListener('click', () => {
+            IB.sound.init();
+            IB.sound.uiConfirm();
+            trialMenuTrialIdx = tIdx;
+            abortLadderIfActive();
+            trials.startTrial(trialMenuFighterIdx, tIdx, selStage);
+          });
+          listEl.appendChild(card);
+        });
+
+        // Live background preview of fighter on stage
+        game.stage = IB.STAGES[selStage];
+        game.fighters[0] = new IB.Fighter(0, IB.FIGHTERS[trialMenuFighterIdx], 390, 1);
+        game.fighters[1] = new IB.Fighter(
+          1,
+          IB.FIGHTERS[(trialMenuFighterIdx + 1) % IB.FIGHTERS.length],
+          890,
+          -1
+        );
+      }
+
+      function openTrialsMenu(fighterIdx) {
+        abortLadderIfActive();
+        abortTrialsIfActive();
+        if (typeof fighterIdx === 'number') {
+          trialMenuFighterIdx = fighterIdx;
+          trialMenuTrialIdx = 0;
+        }
+        game.screen = 'select';
+        showOverlay('trials');
+        renderTrialsOverlay();
+        syncTopbar(game);
+      }
+
       // Render fighter cards in select overlay with live cel-shaded weapon previews
       function renderFighterCards() {
         const container = document.getElementById('fighterCards');
         container.innerHTML = '';
         IB.FIGHTERS.forEach((f, idx) => {
           const card = document.createElement('div');
-          const showP2 = selectMode !== 'ladder' && idx === selP2;
+          const singlePick = selectMode === 'ladder' || selectMode === 'trials';
+          const showP2 = !singlePick && idx === selP2;
           card.className = 'fighter-card' + (idx === selP1 ? ' sel-p1' : '') + (showP2 ? ' sel-p2' : '');
           const tags =
             (idx === selP1 ? '<span class="pick-tag p1">P1</span>' : '') +
@@ -1459,7 +1904,7 @@
           card.addEventListener('click', () => {
             IB.sound.init();
             IB.sound.uiClick();
-            if (selectMode === 'ladder') {
+            if (selectMode === 'ladder' || selectMode === 'trials') {
               selP1 = idx;
               selectSlot = 0;
             } else if (selectSlot === 0) {
@@ -1477,12 +1922,16 @@
 
       function syncSelectUI() {
         const isLadder = selectMode === 'ladder';
-        if (isLadder) selectSlot = 0;
+        const isTrials = selectMode === 'trials';
+        const singlePick = isLadder || isTrials;
+        if (singlePick) selectSlot = 0;
         document.getElementById('btnSlotP1').classList.toggle('active', selectSlot === 0);
-        document.getElementById('btnSlotP2').classList.toggle('active', !isLadder && selectSlot === 1);
-        document.getElementById('btnSlotP2').style.opacity = isLadder ? '0.45' : '1';
+        document.getElementById('btnSlotP2').classList.toggle('active', !singlePick && selectSlot === 1);
+        document.getElementById('btnSlotP2').style.opacity = singlePick ? '0.45' : '1';
         document.getElementById('selectTurnLabel').textContent = isLadder
           ? 'PLAYER 1 (5-STAGE LADDER GAUNTLET)'
+          : isTrials
+          ? 'PLAYER 1 (COMBO TRIALS · 3 PER WARRIOR)'
           : selectSlot === 0
           ? 'PLAYER 1'
           : selectMode === 'cpu'
@@ -1492,8 +1941,11 @@
         document.getElementById('btnSelLadder').classList.toggle('active', selectMode === 'ladder');
         document.getElementById('btnSel2p').classList.toggle('active', selectMode === 'versus');
         document.getElementById('btnSelTrain').classList.toggle('active', selectMode === 'training');
+        document.getElementById('btnSelTrials').classList.toggle('active', selectMode === 'trials');
         document.getElementById('btnStartSelected').textContent = isLadder
           ? 'BEGIN LADDER (1/5)!'
+          : isTrials
+          ? 'OPEN TRIALS!'
           : selectMode === 'training'
           ? 'ENTER DOJO!'
           : 'BEGIN DUEL!';
@@ -1504,7 +1956,7 @@
         // Preview fighters & stage live behind overlay!
         game.stage = IB.STAGES[selStage];
         game.fighters[0] = new IB.Fighter(0, IB.FIGHTERS[selP1], 390, 1);
-        game.fighters[1] = new IB.Fighter(1, IB.FIGHTERS[isLadder ? (selP1 + 1) % IB.FIGHTERS.length : selP2], 890, -1);
+        game.fighters[1] = new IB.Fighter(1, IB.FIGHTERS[singlePick ? (selP1 + 1) % IB.FIGHTERS.length : selP2], 890, -1);
       }
 
       // Wire Title Buttons
@@ -1512,12 +1964,14 @@
         IB.sound.init();
         IB.sound.uiConfirm();
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
       });
 
       document.getElementById('btnLadder').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
+        abortTrialsIfActive();
         ladder.start(selP1);
       });
 
@@ -1525,13 +1979,21 @@
         IB.sound.init();
         IB.sound.uiConfirm();
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.startMatch('versus', selP1, selP2, selStage, diffs[diffIdx]);
+      });
+
+      document.getElementById('btnTrials').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiClick();
+        openTrialsMenu(selP1);
       });
 
       document.getElementById('btnOpenSelect').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiClick();
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.screen = 'select';
         showOverlay('select');
         syncSelectUI();
@@ -1542,6 +2004,7 @@
         IB.sound.init();
         IB.sound.uiConfirm();
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.startMatch('training', selP1, selP2, selStage, diffs[diffIdx]);
       });
 
@@ -1561,7 +2024,7 @@
         syncSelectUI();
       });
       document.getElementById('btnSlotP2').addEventListener('click', () => {
-        if (selectMode === 'ladder') return;
+        if (selectMode === 'ladder' || selectMode === 'trials') return;
         selectSlot = 1;
         IB.sound.uiClick();
         syncSelectUI();
@@ -1595,30 +2058,82 @@
         IB.sound.uiClick();
         syncSelectUI();
       });
+      document.getElementById('btnSelTrials').addEventListener('click', () => {
+        selectMode = 'trials';
+        selectSlot = 0;
+        IB.sound.uiClick();
+        syncSelectUI();
+      });
       document.getElementById('btnSelectBack').addEventListener('click', () => {
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.returnToMenu('title');
       });
       document.getElementById('btnStartSelected').addEventListener('click', () => {
         IB.sound.init();
         IB.sound.uiConfirm();
         if (selectMode === 'ladder') {
+          abortTrialsIfActive();
           ladder.start(selP1);
+        } else if (selectMode === 'trials') {
+          openTrialsMenu(selP1);
         } else {
           abortLadderIfActive();
+          abortTrialsIfActive();
           game.startMatch(selectMode, selP1, selP2, selStage, diffs[diffIdx]);
         }
       });
 
-      // Wire Topbar Buttons
+      // Wire Combo Trials Overlay Buttons
+      document.getElementById('btnTrialsBackTitle').addEventListener('click', () => {
+        abortTrialsIfActive();
+        game.returnToMenu('title');
+      });
+      document.getElementById('btnTrialsWarriors').addEventListener('click', () => {
+        abortTrialsIfActive();
+        selectMode = 'trials';
+        game.returnToMenu('select');
+        syncSelectUI();
+      });
+      document.getElementById('btnTrialsLaunch').addEventListener('click', () => {
+        IB.sound.init();
+        IB.sound.uiConfirm();
+        abortLadderIfActive();
+        trials.startTrial(trialMenuFighterIdx, trialMenuTrialIdx, selStage);
+      });
+
+      // Wire Topbar Buttons (including Trials quick controls)
+      document.getElementById('btnTrialPrev').addEventListener('click', () => {
+        if (!trials.active) return;
+        IB.sound.init();
+        IB.sound.uiClick();
+        trials.prevTrial(selStage);
+      });
+      document.getElementById('btnTrialNext').addEventListener('click', () => {
+        if (!trials.active) return;
+        IB.sound.init();
+        IB.sound.uiClick();
+        trials.nextTrial(selStage);
+      });
+      document.getElementById('btnTrialReset').addEventListener('click', () => {
+        if (!trials.active) return;
+        IB.sound.init();
+        trials.resetPositions();
+      });
+      document.getElementById('btnTrialList').addEventListener('click', () => {
+        if (!trials.active) return;
+        IB.sound.init();
+        IB.sound.uiClick();
+        openTrialsMenu(trials.fighterIdx);
+      });
       btnToggleCpu.addEventListener('click', () => {
-        if (ladder.active) return;
+        if (ladder.active || trials.active) return;
         IB.sound.init();
         game.toggleP2Cpu();
         syncTopbar(game);
       });
       btnDiff.addEventListener('click', () => {
-        if (ladder.active) return;
+        if (ladder.active || trials.active) return;
         IB.sound.init();
         diffIdx = (diffIdx + 1) % diffs.length;
         IB.cpu.setDifficulty(diffs[diffIdx]);
@@ -1653,17 +2168,27 @@
         IB.sound.uiConfirm();
         if (ladder.active) {
           ladder.retryStage();
+        } else if (trials.active) {
+          game.resumeGame();
+          trials.resetPositions();
         } else {
           game.startMatch(game.mode, selP1, selP2, selStage, diffs[diffIdx]);
         }
       });
       document.getElementById('btnPauseSelect').addEventListener('click', () => {
+        if (trials.active) {
+          const fi = trials.fighterIdx;
+          openTrialsMenu(fi);
+          return;
+        }
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.returnToMenu('select');
         syncSelectUI();
       });
       document.getElementById('btnPauseTitle').addEventListener('click', () => {
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.returnToMenu('title');
       });
 
@@ -1694,6 +2219,7 @@
       });
       btnOverTitle.addEventListener('click', () => {
         abortLadderIfActive();
+        abortTrialsIfActive();
         game.returnToMenu('title');
       });
 
@@ -1715,14 +2241,37 @@
         game.returnToMenu('title');
       });
 
-      // Enter key quick-start on Title or Advance/Rematch on MatchOver / LadderClear
+      // Global shortcuts: Enter quick-start & Combo Trials hotkeys (Tab/N/P/L)
       window.addEventListener('keydown', (e) => {
+        if (trials && trials.active && game.screen === 'playing' && !e.repeat) {
+          if (e.code === 'Tab') {
+            e.preventDefault();
+            trials.resetPositions();
+            return;
+          } else if (e.code === 'KeyN') {
+            e.preventDefault();
+            IB.sound.uiClick();
+            trials.nextTrial(selStage);
+            return;
+          } else if (e.code === 'KeyP') {
+            e.preventDefault();
+            IB.sound.uiClick();
+            trials.prevTrial(selStage);
+            return;
+          } else if (e.code === 'KeyL') {
+            e.preventDefault();
+            IB.sound.uiClick();
+            openTrialsMenu(trials.fighterIdx);
+            return;
+          }
+        }
         if (e.code === 'Enter' && !e.repeat) {
           if (game.screen === 'title') {
             e.preventDefault();
             IB.sound.init();
             IB.sound.uiConfirm();
             abortLadderIfActive();
+            abortTrialsIfActive();
             game.startMatch('cpu', selP1, selP2, selStage, diffs[diffIdx]);
           } else if (game.screen === 'matchOver') {
             e.preventDefault();

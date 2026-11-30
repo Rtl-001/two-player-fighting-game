@@ -7,13 +7,14 @@
   const DIFFICULTY_CURVE = ['rookie', 'rookie', 'master', 'master', 'demon'];
   const TOTAL_STAGES = 5;
 
-  // Character-voiced stage opening taunts (5 distinct fighters, 1 per Ladder stage)
+  // Character-voiced stage opening taunts (6 distinct fighters)
   const OPPONENT_TAUNTS = {
     kaze: 'Steel speaks louder than titles. Draw your blade and face the gale!',
     tetsu: 'My iron club shatters steel and pride alike. Brace yourself!',
     hotaru: 'Blink once and my twin kunai already found your shadow.',
     suzaku: 'No trespasser crosses the crimson shrine gate unscathed.',
     yuki: 'Beneath falling snow, every reckless strike freezes still.',
+    genjo: 'Hear the six rings chime—let this staff test the stillness of your mind.',
   };
 
   // Exclusive champion epilogue quotes shown on the 制覇 Ladder Clear screen
@@ -37,6 +38,10 @@
     yuki: {
       en: 'When the blizzard clears, only pure bladework remains across the white field.',
       jp: '吹雪晴れて白銀のみ残る。氷月の極み、ここに成れり。',
+    },
+    genjo: {
+      en: 'Six bronze rings fall silent across the sanctuaries. Clarity outlasts every storm.',
+      jp: '六環静まりて心鏡澄む。金剛の禅、ここに極まれり。',
     },
   };
 
@@ -64,9 +69,10 @@
       for (let offset = 1; offset < fighterCount; offset++) {
         others.push((playerIdx + offset) % fighterCount);
       }
-      // 5 fighters = 1 stage each (zero duplicate opponents):
-      // Stages 1-3: first 3 rivals; Stage 4: Shadow Mirror Trial (player's own style); Stage 5: Final Boss rival!
-      // All 4 stages rotate cleanly with Stage 5 Finale set on Stage 4 (Frostbound Torii / snowfield) when available.
+      // 5-stage Ladder from 6-fighter roster (zero duplicate opponents):
+      // Stages 1-3: first 3 distinct rivals (playerIdx+1, +2, +3 mod 6);
+      // Stage 4: Shadow Mirror Trial (player's own style, ink-shadowed P2);
+      // Stage 5: Final Boss rival (playerIdx+4 mod 6, Demon AI @ Frostbound Torii).
       const opponentOrder =
         others.length >= 4
           ? [others[0], others[1], others[2], playerIdx, others[3]]
@@ -78,6 +84,7 @@
       const titles = ['FIRST TRIAL', 'SECOND TRIAL', 'THIRD TRIAL', 'SHADOW MIRROR', 'FINAL BOSS'];
       return opponentOrder.map((oppIdx, i) => {
         const opp = IB.FIGHTERS[oppIdx] || IB.FIGHTERS[0];
+        const isMirror = i === 3 && oppIdx === playerIdx;
         return {
           stageNum: i + 1,
           totalStages: TOTAL_STAGES,
@@ -85,7 +92,10 @@
           stageIdx: stageOrder[i],
           difficulty: DIFFICULTY_CURVE[i],
           title: titles[i],
-          taunt: OPPONENT_TAUNTS[opp.id] || 'Show me the edge of your blade!',
+          isMirror,
+          taunt: isMirror
+            ? `I am the ink shadow of ${opp.name}. Surpass yourself or fall!`
+            : OPPONENT_TAUNTS[opp.id] || 'Show me the edge of your blade!',
         };
       });
     }
@@ -111,6 +121,7 @@
         difficulty: entry.difficulty,
         title: entry.title,
         opponentIdx: entry.opponentIdx,
+        isMirror: !!entry.isMirror,
         taunt: entry.taunt,
       };
     }

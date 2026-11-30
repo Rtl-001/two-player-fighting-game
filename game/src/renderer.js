@@ -48,6 +48,26 @@
     return '#FFD992';
   }
 
+  // Pure visual check for Shadow Mirror P2 (Ladder Stage 4 Shadow Mirror + any same-character mirror match)
+  function isShadowMirrorFighter(f, game) {
+    if (!f || !game || f.playerIndex !== 1) return false;
+    if (game.ladderStatus && game.ladderStatus.active && game.ladderStatus.isMirror) return true;
+    const p1 = game.fighters && game.fighters[0];
+    if (p1 && p1 !== f && p1.data && f.data && p1.data.id === f.data.id) return true;
+    return false;
+  }
+
+  // Derived sumi-ink shadow palette (never mutates fighter data)
+  function getShadowPalette() {
+    return {
+      primary: '#1E1A26', // Deep obsidian sumi-indigo
+      secondary: '#110F16', // Pitch sumi ink
+      accent: '#C92B4A', // Spectral crimson accent for crisp silhouette readability
+      skin: '#B5AEA8', // Pale ashen parchment
+      ink: '#1A1420',
+    };
+  }
+
   class Renderer {
     constructor(canvas) {
       this.canvas = canvas;
@@ -1968,6 +1988,11 @@
           ctx.lineTo(-6, -h + 44);
           ctx.moveTo(2, -h + 12);
           ctx.lineTo(-14, -h - 6);
+        } else if (g.headgear === 'tonsure') {
+          // Ascetic tonsured monk crown + subtle dorsal ring cue
+          ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
+          ctx.moveTo(18, -h + 18);
+          ctx.arc(-6, -h + 20, 22, -Math.PI * 0.65, Math.PI * 0.45);
         } else {
           ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
         }
@@ -1983,25 +2008,26 @@
     drawFighter(ctx, f, game) {
       const s = f.data.scale;
       const vs = s * VISUAL_SCALE;
-      const pal = f.data.palette;
-      const rimColor = getStageRimColor(game.stage, game);
+      const isShadow = isShadowMirrorFighter(f, game);
+      const pal = isShadow ? getShadowPalette(f.data.palette) : f.data.palette;
+      const rimColor = isShadow ? '#E05270' : getStageRimColor(game.stage, game);
 
       // Ground contact shadow (layered soft penumbra + crisp ink core)
       const alt = Math.max(0, IB.CONFIG.GROUND_Y - f.y);
       const shadowScale = Math.max(0.35, 1 - alt / 320);
       ctx.save();
-      ctx.fillStyle = 'rgba(18, 15, 13, 0.24)';
+      ctx.fillStyle = isShadow ? 'rgba(26, 12, 24, 0.36)' : 'rgba(18, 15, 13, 0.24)';
       ctx.beginPath();
       ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 6, 52 * vs * shadowScale, 12.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = 'rgba(14, 12, 10, 0.44)';
+      ctx.fillStyle = isShadow ? 'rgba(12, 8, 16, 0.62)' : 'rgba(14, 12, 10, 0.44)';
       ctx.beginPath();
       ctx.ellipse(f.x, IB.CONFIG.GROUND_Y + 5, 34 * vs * shadowScale, 7.5 * shadowScale, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
       // Flowing cel-shaded cloth ribbon / headband / scarf
-      this.drawCloth(ctx, f, rimColor);
+      this.drawCloth(ctx, f, rimColor, pal);
 
       ctx.save();
       ctx.translate(f.x, f.y);
@@ -2027,6 +2053,11 @@
         torsoLean = 0.04;
         armAngle = -0.18;
         weaponAngle = -0.32;
+      } else if (f.data.id === 'genjo') {
+        // GENJO: upright ascetic warrior-monk staff stance
+        torsoLean = 0.02;
+        armAngle = -0.22;
+        weaponAngle = -0.68;
       }
 
       if (f.state === 'walk') {
@@ -2099,6 +2130,32 @@
       if (bodyRot !== 0) {
         ctx.translate(0, -18);
         ctx.rotate(bodyRot);
+      }
+
+      // Shadow Mirror (影) spectral sumi-ink mist aura behind P2 shadow double
+      if (isShadow) {
+        ctx.save();
+        const sGlow = ctx.createRadialGradient(0, -64, 10, 0, -64, 68);
+        sGlow.addColorStop(0, 'rgba(18, 12, 26, 0.56)');
+        sGlow.addColorStop(0.6, 'rgba(130, 26, 52, 0.24)');
+        sGlow.addColorStop(1, 'rgba(18, 12, 26, 0)');
+        ctx.fillStyle = sGlow;
+        ctx.beginPath();
+        ctx.ellipse(0, -64, 52, 74, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3 gentle rising dark-ink wisps
+        for (let w = 0; w < 3; w++) {
+          const phase = (t * 0.045 + w * 2.1) % 1;
+          const wx = (w - 1) * 18 + Math.sin(t * 0.12 + w * 2) * 6;
+          const wy = -18 - phase * 92;
+          const wr = (1 - phase) * 10 + 3;
+          ctx.fillStyle = w === 1 ? `rgba(185, 38, 70, ${(1 - phase) * 0.28})` : `rgba(16, 12, 22, ${(1 - phase) * 0.42})`;
+          ctx.beginPath();
+          ctx.ellipse(wx, wy, wr * 0.85, wr * 1.35, 0.15, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       }
 
       // Super / Armor luminous calligraphic aura
@@ -2547,14 +2604,14 @@
         ctx.setLineDash([]);
       } else if (f.data.id === 'yuki' && !hitFlash) {
         // Frost-white silver kimono trim + six-petal winter snowflake mon (雪輪紋)
-        ctx.strokeStyle = '#EAF6FF';
+        ctx.strokeStyle = isShadow ? '#D84A68' : '#EAF6FF';
         ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.moveTo(-13.5, -48);
         ctx.lineTo(5, -16);
         ctx.stroke();
         // Embroidered snowflake crest on chest
-        ctx.strokeStyle = '#D8F1FF';
+        ctx.strokeStyle = isShadow ? '#E05A76' : '#D8F1FF';
         ctx.lineWidth = 1.6;
         for (let a = 0; a < 3; a++) {
           const ang = (a * Math.PI) / 3;
@@ -2563,10 +2620,42 @@
           ctx.lineTo(11 + Math.cos(ang) * 5.2, -29 + Math.sin(ang) * 5.2);
           ctx.stroke();
         }
-        ctx.fillStyle = '#FFFFFF';
+        ctx.fillStyle = isShadow ? '#FF90A8' : '#FFFFFF';
         ctx.beginPath();
         ctx.arc(11, -29, 1.8, 0, Math.PI * 2);
         ctx.fill();
+      } else if (f.data.id === 'genjo' && !hitFlash) {
+        // GENJO: Diagonal Saffron-Gold Kasaya (袈裟) monk surplice drape + lotus ring clasp
+        const kesaGrad = ctx.createLinearGradient(-22, -48, 22, -10);
+        kesaGrad.addColorStop(0, isShadow ? '#6B1C30' : '#F4C65E');
+        kesaGrad.addColorStop(0.55, isShadow ? '#9B2440' : '#E09B2D');
+        kesaGrad.addColorStop(1, isShadow ? '#4A1220' : '#A66714');
+        ctx.fillStyle = kesaGrad;
+        ctx.beginPath();
+        ctx.moveTo(-22, -48);
+        ctx.lineTo(-4, -48);
+        ctx.lineTo(22, -12);
+        ctx.lineTo(6, -12);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
+        ctx.stroke();
+        // Kasaya patchwork seam lines
+        ctx.strokeStyle = isShadow ? 'rgba(255, 130, 156, 0.36)' : 'rgba(92, 46, 12, 0.45)';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.moveTo(-12, -38);
+        ctx.lineTo(0, -40);
+        ctx.moveTo(-2, -28);
+        ctx.lineTo(11, -30);
+        ctx.stroke();
+        // Gilded bronze ring clasp on left chest
+        ctx.strokeStyle = isShadow ? '#FF6B88' : '#FFE496';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-8, -33, 4.4, 0, Math.PI * 2);
+        ctx.stroke();
       }
       ctx.restore(); // end torso clip
 
@@ -2580,9 +2669,15 @@
       if (f.data.id === 'yuki') {
         ctx.save();
         const furGrad = ctx.createLinearGradient(-24, -52, 24, -34);
-        furGrad.addColorStop(0, '#C5DDEE');
-        furGrad.addColorStop(0.5, '#EFF8FF');
-        furGrad.addColorStop(1, '#FFFFFF');
+        if (isShadow) {
+          furGrad.addColorStop(0, '#1B1622');
+          furGrad.addColorStop(0.5, '#2E2636');
+          furGrad.addColorStop(1, '#47364E');
+        } else {
+          furGrad.addColorStop(0, '#C5DDEE');
+          furGrad.addColorStop(0.5, '#EFF8FF');
+          furGrad.addColorStop(1, '#FFFFFF');
+        }
         ctx.fillStyle = hitFlash ? '#FFF7E8' : furGrad;
         ctx.strokeStyle = outline;
         ctx.lineWidth = 2.5;
@@ -2599,11 +2694,39 @@
         ctx.stroke();
         if (!hitFlash) {
           // Pale glacier-blue scalloped shadow fold on fur mantle
-          ctx.strokeStyle = 'rgba(72, 128, 174, 0.42)';
+          ctx.strokeStyle = isShadow ? 'rgba(216, 74, 104, 0.5)' : 'rgba(72, 128, 174, 0.42)';
           ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.moveTo(-18, -42);
           ctx.quadraticCurveTo(-4, -37, 16, -42);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // GENJO: Lacquered sandalwood & saffron-gold Buddhist Mala prayer beads draped over chest
+      if (f.data.id === 'genjo') {
+        ctx.save();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.9;
+        for (let bi = 0; bi < 7; bi++) {
+          const frac = bi / 6;
+          const bx = -14 + frac * 28;
+          const by = -45 + Math.sin(frac * Math.PI) * 14;
+          const beadGrad = ctx.createRadialGradient(bx + 1.2, by - 1.2, 0.4, bx, by, 4.2);
+          if (isShadow) {
+            beadGrad.addColorStop(0, '#FF7A94');
+            beadGrad.addColorStop(0.55, '#9E203C');
+            beadGrad.addColorStop(1, '#2B0A14');
+          } else {
+            beadGrad.addColorStop(0, '#FFF1BA');
+            beadGrad.addColorStop(0.45, bi === 3 ? '#E8B84B' : '#B83622');
+            beadGrad.addColorStop(1, '#4A1812');
+          }
+          ctx.fillStyle = hitFlash ? '#FFF7E8' : beadGrad;
+          ctx.beginPath();
+          ctx.arc(bx, by, bi === 3 ? 4.4 : 3.6, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
         }
         ctx.restore();
@@ -2723,12 +2846,12 @@
 
       // Expressive anime/sumi-e eye with iris highlight + angled calligraphic brow + mouth
       const isFierce = f.state === 'attack' || f.state === 'hitstun';
-      ctx.fillStyle = '#FFFDF5';
+      ctx.fillStyle = isShadow ? '#241822' : '#FFFDF5';
       ctx.fillRect(6, -65.5, 9.5, 4.4);
-      ctx.fillStyle = outline;
+      ctx.fillStyle = isShadow ? '#FF4668' : outline;
       ctx.fillRect(9.5, -65.5, 4.8, 4.4);
       // Specular eye glint dot
-      ctx.fillStyle = '#FFFFFF';
+      ctx.fillStyle = isShadow ? '#FFD4DC' : '#FFFFFF';
       ctx.fillRect(10.3, -64.8, 1.8, 1.8);
       // Sharp upper lash & angled brow
       ctx.strokeStyle = outline;
@@ -2978,9 +3101,15 @@
 
         // Sculpted porcelain Kitsune fox mask with cel-shaded cheek facet
         const maskGrad = ctx.createLinearGradient(-12, -88, 22, -52);
-        maskGrad.addColorStop(0, '#DED4C2');
-        maskGrad.addColorStop(0.52, '#F7F1E4');
-        maskGrad.addColorStop(1, '#FFFFFF');
+        if (isShadow) {
+          maskGrad.addColorStop(0, '#1B1722');
+          maskGrad.addColorStop(0.52, '#2B2433');
+          maskGrad.addColorStop(1, '#3F3448');
+        } else {
+          maskGrad.addColorStop(0, '#DED4C2');
+          maskGrad.addColorStop(0.52, '#F7F1E4');
+          maskGrad.addColorStop(1, '#FFFFFF');
+        }
         ctx.fillStyle = hitFlash ? '#FFF7E8' : maskGrad;
         ctx.strokeStyle = outline;
         ctx.lineWidth = 2.8;
@@ -3056,9 +3185,15 @@
         const hairSway = Math.sin(t * 0.14) * 3.0;
         // Long twin sweeping silver-white hair locks flowing behind shoulder
         const sHairGrad = ctx.createLinearGradient(-28, -76, 10, -28);
-        sHairGrad.addColorStop(0, '#FFFFFF');
-        sHairGrad.addColorStop(0.55, '#DDECF7');
-        sHairGrad.addColorStop(1, '#9ABED8');
+        if (isShadow) {
+          sHairGrad.addColorStop(0, '#443B50');
+          sHairGrad.addColorStop(0.55, '#251F2E');
+          sHairGrad.addColorStop(1, '#14111A');
+        } else {
+          sHairGrad.addColorStop(0, '#FFFFFF');
+          sHairGrad.addColorStop(0.55, '#DDECF7');
+          sHairGrad.addColorStop(1, '#9ABED8');
+        }
         ctx.fillStyle = hitFlash ? '#FFF7E8' : sHairGrad;
         ctx.strokeStyle = outline;
         ctx.lineWidth = 2.4;
@@ -3091,7 +3226,7 @@
         ctx.stroke();
 
         // Ice-blue silk ribbon band wrapping crown
-        ctx.fillStyle = '#3C7CA8';
+        ctx.fillStyle = isShadow ? '#B82542' : '#3C7CA8';
         ctx.beginPath();
         ctx.moveTo(-16, -73);
         ctx.quadraticCurveTo(2, -77, 17, -71);
@@ -3108,12 +3243,12 @@
         ctx.moveTo(-25, -88);
         ctx.lineTo(4, -71);
         ctx.stroke();
-        ctx.strokeStyle = '#9CE0FF';
+        ctx.strokeStyle = isShadow ? '#FF6B88' : '#9CE0FF';
         ctx.lineWidth = 1.6;
         ctx.stroke();
 
         // Crystalline snow-blossom ornament on kanzashi tip
-        ctx.fillStyle = '#D6F3FF';
+        ctx.fillStyle = isShadow ? '#E04868' : '#D6F3FF';
         ctx.strokeStyle = outline;
         ctx.lineWidth = 1.8;
         ctx.beginPath();
@@ -3125,7 +3260,7 @@
         ctx.fill();
         ctx.stroke();
         // Dangling pale-cyan silk charm tassel
-        ctx.strokeStyle = '#7EC4E8';
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#7EC4E8';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.moveTo(-25, -81);
@@ -3134,10 +3269,65 @@
 
         // Cool glacier-blue iris highlight over eye
         if (!hitFlash) {
-          ctx.fillStyle = '#56B4E8';
+          ctx.fillStyle = isShadow ? '#FF4668' : '#56B4E8';
           ctx.fillRect(10.0, -65.2, 3.6, 3.6);
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(10.4, -64.8, 1.6, 1.6);
+        }
+        ctx.restore();
+      } else if (f.data.headgear === 'tonsure') {
+        // GENJO: Shaved ascetic monk crown + braided temple fillet + 6-dot ordination marks + vermilion dharma bindu!
+        ctx.save();
+        // Subtle polished crown highlight on shaved head
+        if (!hitFlash) {
+          ctx.fillStyle = isShadow ? 'rgba(220, 180, 196, 0.22)' : 'rgba(255, 250, 232, 0.52)';
+          ctx.beginPath();
+          ctx.ellipse(5, -72, 6.2, 3.2, -0.35, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Braided gold/crimson ascetic forehead cord (with side knot)
+        ctx.fillStyle = isShadow ? '#B82542' : '#E6A83A';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-14.5, -69.5);
+        ctx.quadraticCurveTo(2, -73.5, 17, -69);
+        ctx.lineTo(16.5, -66.2);
+        ctx.quadraticCurveTo(2, -70.2, -14, -66.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Center vermilion lotus-petal dharma seal on forehead
+        ctx.fillStyle = isShadow ? '#FF4668' : '#C82820';
+        ctx.beginPath();
+        ctx.moveTo(12.5, -73.5);
+        ctx.lineTo(15.2, -69.5);
+        ctx.lineTo(12.5, -66.5);
+        ctx.lineTo(9.8, -69.5);
+        ctx.closePath();
+        ctx.fill();
+
+        // 6-dot incense ordination marks (戒疤) across upper brow
+        ctx.fillStyle = isShadow ? '#FF809A' : '#5C2C1A';
+        for (let d = 0; d < 3; d++) {
+          ctx.beginPath();
+          ctx.arc(3 + d * 3.6, -74.2 + d * 0.4, 1.05, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Sculpted golden-amber ear ornament + stern bushy monk brow + amber iris
+        ctx.fillStyle = isShadow ? '#C92B4A' : '#E8B84B';
+        ctx.beginPath();
+        ctx.arc(-5, -57, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        if (!hitFlash) {
+          ctx.fillStyle = isShadow ? '#FF4668' : '#E8A428';
+          ctx.fillRect(10.0, -65.2, 3.6, 3.6);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(10.4, -64.8, 1.5, 1.5);
         }
         ctx.restore();
       }
@@ -3197,7 +3387,7 @@
       ctx.save();
       ctx.translate(28, 0);
       ctx.rotate(weaponAngle - armAngle);
-      this.drawWeapon(ctx, f.data.weapon, pal, rimColor, t);
+      this.drawWeapon(ctx, f.data.weapon, pal, rimColor, t, isShadow);
       ctx.restore();
 
       ctx.restore(); // arm
@@ -3271,7 +3461,7 @@
       ctx.restore();
     }
 
-    drawCloth(ctx, f, rimColor) {
+    drawCloth(ctx, f, rimColor, palOverride) {
       if (!f.cloth || f.cloth.length < 2) return;
       ctx.save();
       ctx.lineCap = 'round';
@@ -3279,7 +3469,8 @@
       const px = (i) => f.x + (f.cloth[i].x - f.x) * VISUAL_SCALE;
       const py = (i) => f.y + (f.cloth[i].y - f.y) * VISUAL_SCALE;
       const isScarf = f.data.headgear === 'scarf';
-      const baseCol = isScarf ? f.data.palette.primary : f.data.palette.accent;
+      const activePal = palOverride || f.data.palette;
+      const baseCol = isScarf ? activePal.primary : activePal.accent;
 
       // Smooth quadratic cloth path
       const tracePath = () => {
@@ -3327,7 +3518,7 @@
       ctx.restore();
     }
 
-    drawWeapon(ctx, weapon, pal, rimColor, t) {
+    drawWeapon(ctx, weapon, pal, rimColor, t, isShadow) {
       ctx.strokeStyle = '#141210';
       ctx.lineWidth = 2.4;
       if (weapon === 'katana') {
@@ -3539,14 +3730,20 @@
       } else if (weapon === 'frost_naginata') {
         // YUKI: Frost-Crescent Naginata (氷月薙刀) — indigo-ivory pole, crescent guard, fluttering ice ribbons & wide broad crescent glaive!
         const poleGrad = ctx.createLinearGradient(0, -4, 0, 4);
-        poleGrad.addColorStop(0, '#DCECF8');
-        poleGrad.addColorStop(0.5, '#527EA3');
-        poleGrad.addColorStop(1, '#1A2D42');
+        if (isShadow) {
+          poleGrad.addColorStop(0, '#5A4A64');
+          poleGrad.addColorStop(0.5, '#292030');
+          poleGrad.addColorStop(1, '#120E18');
+        } else {
+          poleGrad.addColorStop(0, '#DCECF8');
+          poleGrad.addColorStop(0.5, '#527EA3');
+          poleGrad.addColorStop(1, '#1A2D42');
+        }
         ctx.fillStyle = poleGrad;
         ctx.fillRect(-46, -3.6, 114, 7.2);
         ctx.strokeRect(-46, -3.6, 114, 7.2);
         // Silver-ice ferrules & pommel spike
-        ctx.fillStyle = '#EBF7FF';
+        ctx.fillStyle = isShadow ? '#C92B4A' : '#EBF7FF';
         ctx.fillRect(-48, -4.4, 8, 8.8);
         ctx.strokeRect(-48, -4.4, 8, 8.8);
         ctx.fillRect(60, -5.2, 8.5, 10.4);
@@ -3560,7 +3757,7 @@
         ctx.moveTo(64, 4);
         ctx.quadraticCurveTo(50 + rWave, 16, 36 + rWave * 1.2, 23);
         ctx.stroke();
-        ctx.strokeStyle = '#7EC4E8';
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#7EC4E8';
         ctx.lineWidth = 3.0;
         ctx.stroke();
         ctx.strokeStyle = '#141210';
@@ -3569,12 +3766,12 @@
         ctx.moveTo(66, 4);
         ctx.quadraticCurveTo(60 - rWave * 0.6, 17, 52 - rWave, 27);
         ctx.stroke();
-        ctx.strokeStyle = '#EBF8FF';
+        ctx.strokeStyle = isShadow ? '#FF7A94' : '#EBF8FF';
         ctx.lineWidth = 2.2;
         ctx.stroke();
 
         // Ornate crescent-moon crossguard collar
-        ctx.fillStyle = '#B8E4FA';
+        ctx.fillStyle = isShadow ? '#B82542' : '#B8E4FA';
         ctx.strokeStyle = '#141210';
         ctx.lineWidth = 2.2;
         ctx.beginPath();
@@ -3587,9 +3784,15 @@
 
         // Wide broad sweeping Frost-Steel Crescent Glaive (distinct broader belly & crystalline cyan sheen!)
         const frostGrad = ctx.createLinearGradient(68, -14, 144, 10);
-        frostGrad.addColorStop(0, '#9AD4F2');
-        frostGrad.addColorStop(0.45, '#E4F6FF');
-        frostGrad.addColorStop(1, '#FFFFFF');
+        if (isShadow) {
+          frostGrad.addColorStop(0, '#362A3E');
+          frostGrad.addColorStop(0.5, '#59445F');
+          frostGrad.addColorStop(1, '#A66A7E');
+        } else {
+          frostGrad.addColorStop(0, '#9AD4F2');
+          frostGrad.addColorStop(0.45, '#E4F6FF');
+          frostGrad.addColorStop(1, '#FFFFFF');
+        }
         ctx.fillStyle = frostGrad;
         ctx.beginPath();
         ctx.moveTo(68, -5.0);
@@ -3600,7 +3803,7 @@
         ctx.fill();
 
         // Glacier-blue cel shadow spine along upper fuller
-        ctx.fillStyle = 'rgba(42, 102, 152, 0.44)';
+        ctx.fillStyle = isShadow ? 'rgba(22, 14, 28, 0.65)' : 'rgba(42, 102, 152, 0.44)';
         ctx.beginPath();
         ctx.moveTo(68, -4.8);
         ctx.quadraticCurveTo(106, -15.0, 139, -7.0);
@@ -3610,11 +3813,132 @@
         ctx.stroke();
 
         // Luminous ice-white razor edge highlight
-        ctx.strokeStyle = '#FFFFFF';
+        ctx.strokeStyle = isShadow ? '#FF7A94' : '#FFFFFF';
         ctx.lineWidth = 2.0;
         ctx.beginPath();
         ctx.moveTo(73, 4.2);
         ctx.quadraticCurveTo(104, 8.8, 136, -5.4);
+        ctx.stroke();
+      } else if (weapon === 'shakujo') {
+        // GENJO: Ringed Bronze Monk Staff (錫杖) — lacquered pole, iron spike, saffron tassel, ornate lotus arch finial & 6 jingling rings!
+        const shaftGrad = ctx.createLinearGradient(0, -4.5, 0, 4.5);
+        shaftGrad.addColorStop(0, isShadow ? '#4B3A4E' : '#7A4A28');
+        shaftGrad.addColorStop(0.5, isShadow ? '#241C28' : '#4A2B18');
+        shaftGrad.addColorStop(1, '#161116');
+        ctx.fillStyle = shaftGrad;
+        ctx.fillRect(-48, -3.8, 126, 7.6);
+        ctx.strokeRect(-48, -3.8, 126, 7.6);
+
+        // Forged iron butt-spike (Ishizuki)
+        ctx.fillStyle = isShadow ? '#3A3242' : '#96A0AB';
+        ctx.beginPath();
+        ctx.moveTo(-48, -4.2);
+        ctx.lineTo(-62, 0);
+        ctx.lineTo(-48, 4.2);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Gilded bronze ferrules & grip wraps
+        const bronzeHi = isShadow ? '#E04868' : '#FFE496';
+        const bronzeMid = isShadow ? '#A6203E' : '#D99B30';
+        const bronzeDark = isShadow ? '#4A101E' : '#7A4E10';
+        ctx.fillStyle = bronzeMid;
+        ctx.fillRect(-34, -4.4, 7, 8.8);
+        ctx.strokeRect(-34, -4.4, 7, 8.8);
+        ctx.fillRect(68, -5.4, 11, 10.8);
+        ctx.strokeRect(68, -5.4, 11, 10.8);
+
+        // Lotus-petal collar socket at finial base
+        ctx.fillStyle = bronzeHi;
+        ctx.beginPath();
+        ctx.moveTo(76, -8.5);
+        ctx.lineTo(86, -5.5);
+        ctx.lineTo(86, 5.5);
+        ctx.lineTo(76, 8.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Flowing saffron/vermilion temple tassel tied beneath collar
+        const sway = Math.sin((t || 0) * 0.2) * 3.5;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 5.4;
+        ctx.beginPath();
+        ctx.moveTo(73, 5);
+        ctx.quadraticCurveTo(64 + sway, 18, 52 + sway * 1.1, 25);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#E6A83A';
+        ctx.lineWidth = 3.0;
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#FF708C' : '#C82820';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(73, 5);
+        ctx.quadraticCurveTo(69 - sway * 0.5, 16, 63 - sway * 0.7, 23);
+        ctx.stroke();
+
+        // Ornate Arched Shakujo Finial Hoop (Stupa crown + twin curved metal loops)
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 7.4;
+        ctx.beginPath();
+        ctx.moveTo(84, -4);
+        ctx.bezierCurveTo(92, -25, 126, -24, 134, 0);
+        ctx.bezierCurveTo(126, 24, 92, 25, 84, 4);
+        ctx.stroke();
+        ctx.strokeStyle = bronzeMid;
+        ctx.lineWidth = 4.2;
+        ctx.stroke();
+        ctx.strokeStyle = bronzeHi;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Central Stupa jewel spire inside hoop
+        const spireGrad = ctx.createLinearGradient(85, -4, 130, 4);
+        spireGrad.addColorStop(0, bronzeDark);
+        spireGrad.addColorStop(0.5, bronzeMid);
+        spireGrad.addColorStop(1, bronzeHi);
+        ctx.fillStyle = spireGrad;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(85, -3);
+        ctx.lineTo(124, 0);
+        ctx.lineTo(85, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Six gleaming jingling bronze rings (3 upper, 3 lower) gently vibrating with animation time
+        const jingle = Math.sin((t || 0) * 0.32) * 1.6;
+        const ringPositions = [
+          [98, -17 + jingle * 0.4],
+          [110, -19 - jingle * 0.5],
+          [122, -14 + jingle * 0.6],
+          [98, 17 - jingle * 0.4],
+          [110, 19 + jingle * 0.5],
+          [122, 14 - jingle * 0.6],
+        ];
+        for (let r = 0; r < ringPositions.length; r++) {
+          const rx = ringPositions[r][0];
+          const ry = ringPositions[r][1];
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 4.2;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 5.4, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = r % 2 === 0 ? bronzeHi : bronzeMid;
+          ctx.lineWidth = 2.1;
+          ctx.stroke();
+        }
+
+        // Tip lotus finial bead
+        ctx.fillStyle = bronzeHi;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(138, 0, 4.4, 0, Math.PI * 2);
+        ctx.fill();
         ctx.stroke();
       }
     }
@@ -3727,6 +4051,60 @@
             ctx.lineTo(Math.cos(ang) * 12, Math.sin(ang) * 12);
             ctx.stroke();
           }
+          ctx.restore();
+        } else if (p.style === 'lotus') {
+          // GENJO: Spinning Golden-Violet Dharma Ring / Resonant Bell Wave (響輪)
+          const lGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius * 1.5);
+          lGlow.addColorStop(0, 'rgba(255, 224, 128, 0.7)');
+          lGlow.addColorStop(0.55, 'rgba(106, 56, 120, 0.36)');
+          lGlow.addColorStop(1, 'rgba(106, 56, 120, 0)');
+          ctx.fillStyle = lGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.rotate(frame * 0.24);
+          // Outer dark sumi dharma hoop + golden bronze ring + inner temple-violet mandala
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 8.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius - 3, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#E6A83A';
+          ctx.lineWidth = 4.6;
+          ctx.stroke();
+          ctx.strokeStyle = '#FFF4C4';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+
+          // 6 radial dharma spokes + chiming bead nodes
+          for (let k = 0; k < 6; k++) {
+            const ang = (k * Math.PI) / 3;
+            const sx = Math.cos(ang) * (p.radius - 4);
+            const sy = Math.sin(ang) * (p.radius - 4);
+            ctx.strokeStyle = '#FFE39C';
+            ctx.lineWidth = 2.0;
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.lineTo(sx, sy);
+            ctx.stroke();
+            ctx.fillStyle = '#6A3878';
+            ctx.strokeStyle = '#141210';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.arc(sx, sy, 4.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
+          // Inner center lotus core
+          ctx.fillStyle = '#FFF5D0';
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 6.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
           ctx.restore();
         } else {
           // Glowing vermilion spirit talisman with aura
@@ -4759,6 +5137,144 @@
         ctx.moveTo(-6, -8);
         ctx.lineTo(86, -14);
         ctx.stroke();
+      } else if (id === 'genjo') {
+        // GENJO: Tonsured ascetic warrior-monk close-up + saffron kesa collar + vermilion dharma bindu + chiming golden shakujo rings!
+        // Luminous dharma mandala halo behind shoulders
+        ctx.save();
+        ctx.strokeStyle = 'rgba(232, 184, 75, 0.62)';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(-18, -10, 108, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(148, 86, 174, 0.45)';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(-18, -10, 94, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // Saffron-gold Kasaya collar & violet-plum monk shoulder robe
+        ctx.fillStyle = '#6A3878';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-125, 98);
+        ctx.lineTo(-74, 48);
+        ctx.lineTo(86, 48);
+        ctx.lineTo(125, 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#E6A83A';
+        ctx.beginPath();
+        ctx.moveTo(-105, 98);
+        ctx.lineTo(-42, 42);
+        ctx.lineTo(16, 46);
+        ctx.lineTo(-24, 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Braided temple forehead cord & vermilion lotus dharma mark
+        ctx.fillStyle = '#E6A83A';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(-82, -62);
+        ctx.quadraticCurveTo(0, -76, 74, -56);
+        ctx.lineTo(70, -40);
+        ctx.quadraticCurveTo(0, -58, -78, -46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Vermilion lotus bindu + 6-dot incense marks above brow
+        ctx.fillStyle = '#C82820';
+        ctx.beginPath();
+        ctx.moveTo(28, -74);
+        ctx.lineTo(39, -56);
+        ctx.lineTo(28, -40);
+        ctx.lineTo(17, -56);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#5C2C1A';
+        for (let d = 0; d < 3; d++) {
+          ctx.beginPath();
+          ctx.arc(-26 + d * 18, -78 + d * 2, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Focused fierce golden-amber ascetic eye
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(54, -18);
+        ctx.lineTo(48, 7);
+        ctx.lineTo(0, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.8;
+        ctx.stroke();
+        ctx.fillStyle = '#8A4A10';
+        ctx.beginPath();
+        ctx.arc(28, -6, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F2B83C';
+        ctx.beginPath();
+        ctx.arc(29, -6, 6.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#181210';
+        ctx.beginPath();
+        ctx.arc(30, -6, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(25, -10, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Heavy calligraphic monk brow, nose bridge & resolute jaw line
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(-18, -24);
+        ctx.lineTo(58, -14);
+        ctx.stroke();
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(42, 8);
+        ctx.lineTo(52, 23);
+        ctx.lineTo(43, 27);
+        ctx.stroke();
+        ctx.lineWidth = 3.8;
+        ctx.beginPath();
+        ctx.moveTo(10, 40);
+        ctx.lineTo(44, 38);
+        ctx.stroke();
+
+        // Floating foreground bronze shakujo chime rings
+        for (let r = 0; r < 2; r++) {
+          const rx = -88 + r * 26;
+          const ry = 22 + r * 18;
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = 9;
+          ctx.beginPath();
+          ctx.arc(rx, ry, 18, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#FFE084';
+          ctx.lineWidth = 4.5;
+          ctx.stroke();
+        }
+
+        // Golden dharma horizontal eye flare
+        ctx.strokeStyle = 'rgba(255, 224, 128, 0.92)';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(-8, -6);
+        ctx.lineTo(92, -12);
+        ctx.stroke();
       }
 
       // Dynamic diagonal blade sheen slashing across portrait corner
@@ -4803,12 +5319,14 @@
       ctx.fillRect(W * 0.5 - 52, 88, 104, 20);
       ctx.fillStyle = '#E8B84B';
       ctx.font = 'bold 11px monospace';
-      const roundLabel =
-        game.mode === 'training'
-          ? 'DOJO'
-          : game.wins[0] === 1 && game.wins[1] === 1
-          ? 'FINAL ROUND'
-          : 'ROUND ' + game.roundNum;
+      const isTrials = !!(game.trialsStatus && game.trialsStatus.active);
+      const roundLabel = isTrials
+        ? 'TRIALS'
+        : game.mode === 'training'
+        ? 'DOJO'
+        : game.wins[0] === 1 && game.wins[1] === 1
+        ? 'FINAL ROUND'
+        : 'ROUND ' + game.roundNum;
       ctx.fillText(roundLabel, W * 0.5, 98);
 
       // === ARCADE LADDER PROGRESS BADGE (sits cleanly beneath ROUND box, zero HP bar overlap) ===
@@ -4845,10 +5363,152 @@
         this.drawComboCallout(ctx, W - 118, 178, p1.comboCount, p1.comboDamage, '#1E3A52', 'right');
       }
 
+      // Combo Trials Sequence HUD (top-sky banner + bottom tip bar)
+      if (game.trialsStatus && game.trialsStatus.active) {
+        this.drawTrialsHUD(ctx, W, H, p1, p2, game);
+      }
+
       // Training Mode Frame Data Lab Strip (pure read-only telemetry)
-      if (game.mode === 'training' || game.showHitboxes) {
+      if ((game.mode === 'training' && !(game.trialsStatus && game.trialsStatus.active)) || game.showHitboxes) {
         this.drawDojoFrameData(ctx, W, H, p1, p2, game);
       }
+    }
+
+    drawTrialsHUD(ctx, W, H, p1, p2, game) {
+      const ts = game.trialsStatus;
+      if (!ts || !ts.active) return;
+
+      const steps = ts.steps || [];
+      const stepCount = steps.length;
+      const pw = Math.min(760, Math.max(580, stepCount * 168 + 64));
+      const ph = 90;
+      const px = W * 0.5 - pw * 0.5;
+      const py = 114;
+
+      ctx.save();
+      // Woodblock lacquer combo trial scroll panel
+      ctx.fillStyle = ts.failFlashTimer > 0 ? 'rgba(62, 16, 18, 0.93)' : 'rgba(18, 16, 14, 0.91)';
+      ctx.fillRect(px, py, pw, ph);
+      ctx.strokeStyle = ts.clearedNow ? '#7BF1A8' : ts.failFlashTimer > 0 ? '#E6392E' : '#C9963B';
+      ctx.lineWidth = 2.4;
+      ctx.strokeRect(px, py, pw, ph);
+      ctx.strokeStyle = 'rgba(242, 233, 216, 0.2)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 3, py + 3, pw - 6, ph - 6);
+
+      // Header row: Trial badge + name + completion status
+      ctx.fillStyle = ts.clearedNow ? '#2E7D4F' : '#C82820';
+      ctx.fillRect(px + 9, py + 8, 124, 19);
+      ctx.fillStyle = '#FFF5DC';
+      ctx.font = 'bold 10.5px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`TRIAL ${ts.trialNum}/${ts.trialTotal} · ${ts.tier}`, px + 71, py + 17.5);
+
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#FFE39C';
+      ctx.font = 'bold 13px monospace';
+      ctx.fillText(`${ts.fighterName} · ${ts.name} (${ts.nameJp})`, px + 142, py + 17.5);
+
+      ctx.textAlign = 'right';
+      if (ts.clearedNow) {
+        ctx.fillStyle = '#7BF1A8';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(`✓ CLEARED! (${ts.clearDamage} DMG)`, px + pw - 12, py + 17.5);
+      } else if (ts.failFlashTimer > 0) {
+        ctx.fillStyle = '#FF8A7A';
+        ctx.font = 'bold 11.5px monospace';
+        ctx.fillText('COMBO DROPPED · RESET', px + pw - 12, py + 17.5);
+      } else if (ts.completed) {
+        ctx.fillStyle = '#7BF1A8';
+        ctx.font = 'bold 11.5px monospace';
+        ctx.fillText(`✓ CLEARED · STEP ${ts.stepIndex}/${stepCount}`, px + pw - 12, py + 17.5);
+      } else {
+        ctx.fillStyle = '#E5DAC5';
+        ctx.font = 'bold 11.5px monospace';
+        ctx.fillText(`STEP ${ts.stepIndex}/${stepCount}`, px + pw - 12, py + 17.5);
+      }
+
+      // Step-by-step sequence boxes
+      const arrowW = 22;
+      const innerW = pw - 24;
+      const cardW = Math.floor((innerW - arrowW * Math.max(0, stepCount - 1)) / Math.max(1, stepCount));
+      const cardH = 48;
+      const cardY = py + 33;
+      const startX = px + 12 + Math.floor((innerW - (cardW * stepCount + arrowW * Math.max(0, stepCount - 1))) * 0.5);
+
+      for (let i = 0; i < stepCount; i++) {
+        const st = steps[i];
+        const cx = startX + i * (cardW + arrowW);
+        const isDone = i < ts.stepIndex || ts.clearedNow;
+        const isCurrent = !ts.clearedNow && i === ts.stepIndex;
+
+        // Card fill & border
+        ctx.fillStyle = isDone
+          ? 'rgba(42, 118, 72, 0.92)'
+          : isCurrent
+          ? 'rgba(176, 46, 32, 0.90)'
+          : 'rgba(36, 32, 28, 0.92)';
+        ctx.fillRect(cx, cardY, cardW, cardH);
+
+        ctx.strokeStyle = isDone ? '#7BF1A8' : isCurrent ? '#FFE084' : 'rgba(201, 150, 59, 0.45)';
+        ctx.lineWidth = isCurrent ? 2.4 : 1.5;
+        ctx.strokeRect(cx, cardY, cardW, cardH);
+
+        // Input key badge pill
+        const pillW = Math.min(cardW - 12, Math.max(44, st.input.length * 8 + 14));
+        ctx.fillStyle = isDone ? '#E8FFE8' : isCurrent ? '#FFE084' : '#F2E9D8';
+        ctx.fillRect(cx + 6, cardY + 6, pillW, 17);
+        ctx.fillStyle = '#141210';
+        ctx.font = 'bold 10.5px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(st.input, cx + 6 + pillW * 0.5, cardY + 14.8);
+
+        // Checkmark or step number in top-right of card
+        ctx.textAlign = 'right';
+        ctx.fillStyle = isDone ? '#9CF7BE' : isCurrent ? '#FFF4C8' : '#A69A86';
+        ctx.font = 'bold 12px monospace';
+        ctx.fillText(isDone ? '✓' : String(i + 1), cx + cardW - 7, cardY + 15);
+
+        // Move kanji + name
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#FFF7E8';
+        ctx.font = 'bold 11px monospace';
+        const label = `${st.kanji} ${st.name}`;
+        const maxChars = Math.max(8, Math.floor((cardW - 12) / 6.7));
+        const clipped = label.length > maxChars ? label.slice(0, maxChars - 1) + '…' : label;
+        ctx.fillText(clipped, cx + 6, cardY + 36);
+
+        // Connector arrow between steps
+        if (i < stepCount - 1) {
+          ctx.fillStyle = isDone ? '#7BF1A8' : '#E8B84B';
+          ctx.font = 'bold 15px monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText('→', cx + cardW + arrowW * 0.5, cardY + cardH * 0.5 + 1);
+        }
+      }
+
+      // Bottom compact Tip & Hotkeys strip (when Frame Data Lab isn't occupying bottom-center)
+      if (!game.showHitboxes) {
+        const bw = 548;
+        const bh = 48;
+        const bx = W * 0.5 - bw * 0.5;
+        const by = H - bh - 12;
+        ctx.fillStyle = 'rgba(18, 16, 14, 0.88)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#C9963B';
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(bx, by, bw, bh);
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#FFE39C';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText(ts.tip || '', W * 0.5, by + 16);
+        ctx.fillStyle = '#D5C7AD';
+        ctx.font = 'bold 10px monospace';
+        ctx.fillText('[TAB] RESET POS  ·  [P/N] PREV/NEXT TRIAL  ·  [L] TRIAL LIST  ·  [B] FRAME DATA', W * 0.5, by + 35);
+      }
+      ctx.restore();
     }
 
     drawDojoFrameData(ctx, W, H, p1, p2, game) {
@@ -5059,8 +5719,13 @@
 
       const baseScale =
         (opts && opts.scale) ||
-        (fData.id === 'tetsu' ? 0.56 : fData.id === 'suzaku' || fData.id === 'yuki' ? 0.58 : 0.64);
-      const anchorX = (opts && opts.anchorX) || (fData.id === 'yuki' ? W * 0.40 : W * 0.43);
+        (fData.id === 'tetsu'
+          ? 0.56
+          : fData.id === 'suzaku' || fData.id === 'yuki' || fData.id === 'genjo'
+          ? 0.58
+          : 0.64);
+      const anchorX =
+        (opts && opts.anchorX) || (fData.id === 'yuki' ? W * 0.40 : fData.id === 'genjo' ? W * 0.41 : W * 0.43);
       const anchorY = (opts && opts.anchorY) || H - 14;
 
       ctx.save();
@@ -5130,22 +5795,24 @@
       }
 
       // Fighter Kanji Seal + Name + P1/P2/CPU badge
+      const isShadowHud = isShadowMirrorFighter(f, game);
       const sealX = isP1 ? x - 44 : x + w + 8;
-      ctx.fillStyle = f.data.palette.primary;
+      ctx.fillStyle = isShadowHud ? '#16121C' : f.data.palette.primary;
       ctx.fillRect(sealX, y - 4, 36, 36);
-      ctx.strokeStyle = '#181614';
+      ctx.strokeStyle = isShadowHud ? '#C92B4A' : '#181614';
       ctx.lineWidth = 3;
       ctx.strokeRect(sealX, y - 4, 36, 36);
-      ctx.fillStyle = '#F4EAD5';
+      ctx.fillStyle = isShadowHud ? '#FF6B88' : '#F4EAD5';
       ctx.font = 'bold 22px serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText(f.data.kanji, sealX + 18, y + 15);
+      ctx.fillText(isShadowHud ? '影' : f.data.kanji, sealX + 18, y + 15);
 
       const tag = isP1 ? 'P1' : game.p2IsCpu ? 'CPU (' + IB.cpu.difficulty.toUpperCase() + ')' : 'P2';
+      const displayName = isShadowHud ? `影 ${f.data.name}` : f.data.name;
       ctx.font = 'bold 15px monospace';
       ctx.textAlign = isP1 ? 'left' : 'right';
-      const labelText = `${f.data.name}  [${tag}]`;
+      const labelText = `${displayName}  [${tag}]`;
       const labelX = isP1 ? x + 4 : x + w - 4;
       const labelY = y + h + 22;
       if (game.superFreeze > 0) {
