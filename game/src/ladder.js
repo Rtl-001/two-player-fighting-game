@@ -7,7 +7,7 @@
   const DIFFICULTY_CURVE = ['rookie', 'rookie', 'master', 'master', 'demon'];
   const TOTAL_STAGES = 5;
 
-  // Character-voiced stage opening taunts (6 distinct fighters)
+  // Character-voiced stage opening taunts (8 distinct fighters)
   const OPPONENT_TAUNTS = {
     kaze: 'Steel speaks louder than titles. Draw your blade and face the gale!',
     tetsu: 'My iron club shatters steel and pride alike. Brace yourself!',
@@ -15,6 +15,8 @@
     suzaku: 'No trespasser crosses the crimson shrine gate unscathed.',
     yuki: 'Beneath falling snow, every reckless strike freezes still.',
     genjo: 'Hear the six rings chime—let this staff test the stillness of your mind.',
+    tsubaki: 'Mind the iron ribs behind the silk—one flick of my fan turns the gale.',
+    gin: 'Step within bowshot and the silver moon has already claimed your mark.',
   };
 
   // Exclusive champion epilogue quotes shown on the 制覇 Ladder Clear screen
@@ -43,6 +45,14 @@
       en: 'Six bronze rings fall silent across the sanctuaries. Clarity outlasts every storm.',
       jp: '六環静まりて心鏡澄む。金剛の禅、ここに極まれり。',
     },
+    tsubaki: {
+      en: 'With a snap of iron ribs, every storm bows like petals before the court.',
+      jp: '鉄扇一閃、五関の嵐も椿の花吹雪に伏す。',
+    },
+    gin: {
+      en: 'Five challengers, five unbroken strings. Beneath the silver moon, no arrow strays.',
+      jp: '五関を貫き弦音静まる。銀月の弓、一矢の迷いもなし。',
+    },
   };
 
   class LadderController {
@@ -69,10 +79,10 @@
       for (let offset = 1; offset < fighterCount; offset++) {
         others.push((playerIdx + offset) % fighterCount);
       }
-      // 5-stage Ladder from 6-fighter roster (zero duplicate opponents):
-      // Stages 1-3: first 3 distinct rivals (playerIdx+1, +2, +3 mod 6);
+      // 5-stage Ladder from 8-fighter roster (zero duplicate opponents):
+      // Stages 1-3: first 3 distinct rivals (playerIdx+1, +2, +3 mod 8);
       // Stage 4: Shadow Mirror Trial (player's own style, ink-shadowed P2);
-      // Stage 5: Final Boss rival (playerIdx+4 mod 6, Demon AI @ Frostbound Torii).
+      // Stage 5: Final Boss rival (playerIdx+4 mod 8, Demon AI @ Frostbound Torii).
       const opponentOrder =
         others.length >= 4
           ? [others[0], others[1], others[2], playerIdx, others[3]]

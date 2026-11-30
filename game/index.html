@@ -510,30 +510,30 @@
       margin-bottom: 1px;
     }
 
-    /* Fighter & Stage Select (Showcase Roster) */
+    /* Fighter & Stage Select (Showcase 8-Fighter 4x2 Roster) */
     #overlaySelect {
-      padding: 14px 18px;
+      padding: 10px 14px;
       background: rgba(16, 14, 12, 0.72);
     }
 
     .select-panel {
       max-width: 1236px;
-      padding: 12px 15px;
+      padding: 10px 14px;
       background: linear-gradient(180deg, #F6EFE0 0%, #EDE1CA 100%);
     }
 
     .select-grid {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
+      grid-template-columns: repeat(4, 1fr);
       gap: 7px;
-      margin: 8px 0 10px;
+      margin: 7px 0 8px;
     }
 
     .fighter-card {
       background: #EFE4CE;
       border: 3px solid var(--ink);
-      box-shadow: 4px 4px 0 var(--ink);
-      padding: 6px 6px 7px;
+      box-shadow: 3.5px 3.5px 0 var(--ink);
+      padding: 5px 6px 6px;
       cursor: pointer;
       position: relative;
       display: flex;
@@ -553,14 +553,14 @@
     }
 
     .fighter-card.sel-p2 {
-      box-shadow: inset 0 0 0 3px var(--indigo), 4px 4px 0 var(--ink);
+      box-shadow: inset 0 0 0 3px var(--indigo), 3.5px 3.5px 0 var(--ink);
     }
 
     .fc-portrait-wrap {
       position: relative;
       width: 100%;
-      aspect-ratio: 4 / 3;
-      margin-bottom: 8px;
+      aspect-ratio: 16 / 9;
+      margin-bottom: 5px;
       overflow: hidden;
       background: #E5D6B8;
     }
@@ -575,21 +575,28 @@
       position: absolute;
       left: 4px;
       bottom: 4px;
-      background: rgba(20, 18, 16, 0.88);
+      background: rgba(20, 18, 16, 0.9);
       color: #FFE39C;
       font-family: var(--mono);
-      font-size: 7.6px;
+      font-size: 8.6px;
       font-weight: 800;
-      padding: 2px 4px;
+      padding: 2px 5px;
       letter-spacing: 0.03em;
-      border: 1px solid rgba(232, 184, 75, 0.55);
+      border: 1px solid rgba(232, 184, 75, 0.58);
+    }
+
+    .fc-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
     }
 
     .fc-head {
       display: flex;
       align-items: center;
       gap: 6px;
-      margin-bottom: 4px;
+      min-width: 0;
     }
 
     .fc-kanji {
@@ -609,59 +616,50 @@
     .fc-name {
       font-size: 13.5px;
       font-weight: 900;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.05em;
       line-height: 1.05;
     }
 
     .fc-arch {
       font-family: var(--mono);
-      font-size: 8px;
+      font-size: 7.8px;
       font-weight: 800;
       color: var(--vermilion);
-      letter-spacing: 0.02em;
-    }
-
-    .fc-bio {
-      font-family: var(--mono);
-      font-size: 8.6px;
-      line-height: 1.28;
-      margin-bottom: 5px;
-      color: var(--ink-soft);
-      min-height: 36px;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
     }
 
     .fc-stats {
       font-family: var(--mono);
-      font-size: 10px;
+      font-size: 8.2px;
       font-weight: 800;
       display: flex;
       flex-direction: column;
-      gap: 4px;
-      margin-top: auto;
-      padding-top: 6px;
-      border-top: 1.5px dashed rgba(20, 18, 16, 0.25);
+      gap: 2.5px;
+      width: 88px;
+      flex-shrink: 0;
     }
 
     .fc-stat-row {
       display: flex;
       align-items: center;
-      gap: 6px;
+      gap: 4px;
     }
 
     .fc-stat-label {
-      width: 26px;
+      width: 20px;
       color: var(--ink-soft);
     }
 
     .fc-stat-segs {
       display: grid;
       grid-template-columns: repeat(5, 1fr);
-      gap: 3px;
+      gap: 2px;
       flex: 1;
     }
 
     .fc-seg {
-      height: 7px;
+      height: 5.5px;
       background: rgba(20, 18, 16, 0.14);
       border: 1px solid rgba(20, 18, 16, 0.55);
     }
@@ -920,9 +918,9 @@
 
     .trials-tabs {
       display: grid;
-      grid-template-columns: repeat(6, 1fr);
-      gap: 6px;
-      margin: 8px 0 11px;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+      margin: 7px 0 9px;
     }
 
     .trial-ftab {
@@ -1247,8 +1245,8 @@
                 </div>
               </div>
               <div class="title-badge">
-                6 WARRIORS · 4 STAGES<br />
-                5 MODES · 18 TRIALS<br />
+                8 WARRIORS · 4 STAGES<br />
+                5 MODES · 24 TRIALS<br />
                 100% OFFLINE · 60 FPS
               </div>
             </div>
@@ -1271,11 +1269,11 @@
               </button>
               <button id="btnTrials" class="btn-wood trials-btn">
                 <span>TRIALS</span>
-                <small>18 COMBOS</small>
+                <small>24 COMBOS</small>
               </button>
               <button id="btnOpenSelect" class="btn-wood">
                 <span>WARRIORS</span>
-                <small>6 FIGHTERS</small>
+                <small>8 FIGHTERS</small>
               </button>
               <button id="btnTraining" class="btn-wood">
                 <span>DOJO</span>
@@ -1320,11 +1318,11 @@
         <!-- FIGHTER & STAGE SELECT OVERLAY -->
         <section id="overlaySelect" class="overlay" aria-label="Character Select">
           <div class="scroll-panel select-panel">
-            <div class="title-header" style="margin-bottom:8px;padding-bottom:8px;">
+            <div class="title-header" style="margin-bottom:6px;padding-bottom:6px;">
               <div>
-                <h2 style="font-size:24px;letter-spacing:0.12em;">WARRIORS · 武者名簿</h2>
-                <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
-                  6 DISTINCT WEAPON MASTERS · PICK <span id="selectTurnLabel">PLAYER 1</span>
+                <h2 style="font-size:21px;letter-spacing:0.12em;">WARRIORS · 武者名簿</h2>
+                <div style="font-family:var(--mono);font-size:10.5px;color:var(--vermilion);font-weight:700;">
+                  8 DISTINCT WEAPON MASTERS · PICK <span id="selectTurnLabel">PLAYER 1</span>
                 </div>
               </div>
               <div class="opt-group">
@@ -1335,7 +1333,7 @@
 
             <div id="fighterCards" class="select-grid"></div>
 
-            <div class="select-options">
+            <div class="select-options" style="padding-top:7px;">
               <div class="opt-group">
                 <span>STAGE:</span>
                 <button class="tb-btn stage-btn active" data-stage="0">TORII BRIDGE</button>
@@ -1352,9 +1350,9 @@
                 <button id="btnSelTrials" class="tb-btn">TRIALS</button>
               </div>
             </div>
-            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:9px;">
-              <button id="btnSelectBack" class="tb-btn" style="padding:7px 16px;">BACK</button>
-              <button id="btnStartSelected" class="tb-btn active" style="padding:7px 24px;font-size:13px;">BEGIN DUEL!</button>
+            <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:7px;">
+              <button id="btnSelectBack" class="tb-btn" style="padding:6px 15px;">BACK</button>
+              <button id="btnStartSelected" class="tb-btn active" style="padding:6px 22px;font-size:12.5px;">BEGIN DUEL!</button>
             </div>
           </div>
         </section>
@@ -1443,11 +1441,11 @@
               <div>
                 <h2 style="font-size:24px;letter-spacing:0.12em;">COMBO TRIALS · 連招試練</h2>
                 <div style="font-family:var(--mono);font-size:11px;color:var(--vermilion);font-weight:700;">
-                  6 WARRIORS · 18 REAL CANCEL COMBOS · PICK WARRIOR &amp; TRIAL
+                  8 WARRIORS · 24 REAL CANCEL COMBOS · PICK WARRIOR &amp; TRIAL
                 </div>
               </div>
               <div id="trialsTotalBadge" class="title-badge" style="text-align:center;">
-                CLEARED: 0 / 18
+                CLEARED: 0 / 24
               </div>
             </div>
 
@@ -1744,6 +1742,8 @@
         suzaku: 'NAGINATA · 朱雀燎',
         yuki: 'FROST NAGINATA · 白銀絶',
         genjo: 'SHAKUJO · 金剛輪',
+        tsubaki: 'IRON FAN · 椿嵐扇',
+        gin: 'YUMI BOW · 銀月貫',
       };
 
       function statBarHtml(label, val, color) {
@@ -1880,21 +1880,22 @@
           card.innerHTML = `
             <div class="fc-tags">${tags}</div>
             <div class="fc-portrait-wrap">
-              <canvas class="fc-portrait" width="240" height="180"></canvas>
+              <canvas class="fc-portrait" width="256" height="144"></canvas>
               <span class="fc-weapon-pill">${weaponLabel}</span>
             </div>
-            <div class="fc-head">
-              <div class="fc-kanji" style="background:${f.palette.primary}">${f.kanji}</div>
-              <div>
-                <div class="fc-name">${f.name}</div>
-                <div class="fc-arch">${f.archetype}</div>
+            <div class="fc-meta-row">
+              <div class="fc-head">
+                <div class="fc-kanji" style="background:${f.palette.primary}">${f.kanji}</div>
+                <div>
+                  <div class="fc-name">${f.name}</div>
+                  <div class="fc-arch">${f.archetype}</div>
+                </div>
               </div>
-            </div>
-            <div class="fc-bio">${f.bio}</div>
-            <div class="fc-stats">
-              ${statBarHtml('PWR', f.stats.power, f.palette.primary)}
-              ${statBarHtml('SPD', f.stats.speed, f.palette.primary)}
-              ${statBarHtml('RCH', f.stats.reach, f.palette.primary)}
+              <div class="fc-stats">
+                ${statBarHtml('PWR', f.stats.power, f.palette.primary)}
+                ${statBarHtml('SPD', f.stats.speed, f.palette.primary)}
+                ${statBarHtml('RCH', f.stats.reach, f.palette.primary)}
+              </div>
             </div>
           `;
           const portraitCanvas = card.querySelector('.fc-portrait');

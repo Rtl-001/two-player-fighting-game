@@ -1993,6 +1993,20 @@
           ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
           ctx.moveTo(18, -h + 18);
           ctx.arc(-6, -h + 20, 22, -Math.PI * 0.65, Math.PI * 0.45);
+        } else if (g.headgear === 'kanzashi') {
+          // High noble chignon bun + twin diagonal kanzashi hairpins silhouette
+          ctx.arc(2, -h + 24, 15, 0, Math.PI * 2);
+          ctx.arc(-8, -h + 11, 10, 0, Math.PI * 2);
+          ctx.moveTo(-22, -h + 4);
+          ctx.lineTo(10, -h + 18);
+        } else if (g.headgear === 'kabuto') {
+          // Samurai kabuto dome + sweeping silver crescent moon crest silhouette
+          ctx.arc(2, -h + 24, 17, 0, Math.PI * 2);
+          ctx.moveTo(4, -h + 10);
+          ctx.lineTo(20, -h - 8);
+          ctx.lineTo(8, -h + 14);
+          ctx.lineTo(-14, -h - 4);
+          ctx.lineTo(-4, -h + 14);
         } else {
           ctx.arc(2, -h + 24, 16, 0, Math.PI * 2);
         }
@@ -2058,6 +2072,16 @@
         torsoLean = 0.02;
         armAngle = -0.22;
         weaponAngle = -0.68;
+      } else if (f.data.id === 'tsubaki') {
+        // TSUBAKI: poised court iron-fan dancer stance displaying wide open tessen
+        torsoLean = 0.03;
+        armAngle = -0.24;
+        weaponAngle = -0.22;
+      } else if (f.data.id === 'gin') {
+        // GIN: upright poised samurai archer stance holding tall yumi & nocked arrow forward
+        torsoLean = 0.01;
+        armAngle = -0.10;
+        weaponAngle = 0.02;
       }
 
       if (f.state === 'walk') {
@@ -2656,6 +2680,71 @@
         ctx.beginPath();
         ctx.arc(-8, -33, 4.4, 0, Math.PI * 2);
         ctx.stroke();
+      } else if (f.data.id === 'tsubaki' && !hitFlash) {
+        // TSUBAKI: Layered ivory-gold courtly kimono lapel (kasane-eri) + 5-petal camellia mon crest
+        ctx.strokeStyle = isShadow ? '#FF7090' : '#F6E8D2';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-14, -48);
+        ctx.lineTo(5, -15);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#E5B24C';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-11.5, -48);
+        ctx.lineTo(7, -15);
+        ctx.stroke();
+        // Embroidered golden camellia blossom crest on right chest
+        const cx = 11;
+        const cy = -29;
+        ctx.fillStyle = isShadow ? '#FF6B88' : '#FFF1D6';
+        for (let p = 0; p < 5; p++) {
+          const ang = (p * Math.PI * 2) / 5 - Math.PI * 0.5;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(ang) * 3.4, cy + Math.sin(ang) * 3.4, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = isShadow ? '#8E1832' : '#E5B24C';
+        ctx.beginPath();
+        ctx.arc(cx, cy, 2.0, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (f.data.id === 'gin' && !hitFlash) {
+        // GIN: Silver-white lamellar archer breastplate (do) + diagonal bowstring guard strap (muneate)
+        const plateGrad = ctx.createLinearGradient(-16, -46, 18, -14);
+        if (isShadow) {
+          plateGrad.addColorStop(0, '#362634');
+          plateGrad.addColorStop(0.5, '#1E1622');
+          plateGrad.addColorStop(1, '#120C14');
+        } else {
+          plateGrad.addColorStop(0, '#F4F8FC');
+          plateGrad.addColorStop(0.55, '#CED9E6');
+          plateGrad.addColorStop(1, '#8A9BB0');
+        }
+        ctx.fillStyle = plateGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-15, -44);
+        ctx.lineTo(15, -44);
+        ctx.lineTo(13, -17);
+        ctx.lineTo(-14, -17);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // Horizontal lamellar lacing rows (odoshi)
+        ctx.strokeStyle = isShadow ? 'rgba(224, 82, 112, 0.55)' : 'rgba(34, 42, 54, 0.5)';
+        ctx.lineWidth = 1.4;
+        for (let ly = -37; ly <= -23; ly += 6.5) {
+          ctx.beginPath();
+          ctx.moveTo(-13, ly);
+          ctx.lineTo(13, ly);
+          ctx.stroke();
+        }
+        // Silver crescent chest emblem
+        ctx.fillStyle = isShadow ? '#FF5E7E' : '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(4, -31, 4.2, 0.4, Math.PI * 1.75);
+        ctx.fill();
       }
       ctx.restore(); // end torso clip
 
@@ -2729,6 +2818,91 @@
           ctx.fill();
           ctx.stroke();
         }
+        ctx.restore();
+      }
+
+      // GIN: Back-slung lacquered quiver (ebira) packed with silver-fletched war arrows + silver shoulder plate
+      if (f.data.id === 'gin') {
+        ctx.save();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.1;
+        // Quiver body angled behind back shoulder
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : isShadow ? '#1B1420' : '#232830';
+        ctx.beginPath();
+        ctx.moveTo(-15, -45);
+        ctx.lineTo(-27, -59);
+        ctx.lineTo(-34, -52);
+        ctx.lineTo(-21, -36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        // 3 protruding silver-fletched arrows sticking above quiver rim
+        for (let ai = 0; ai < 3; ai++) {
+          const ax = -27 - ai * 3.4;
+          const ay = -58 - ai * 1.4;
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(ax + 4, ay + 6);
+          ctx.lineTo(ax - 7, ay - 9);
+          ctx.stroke();
+          ctx.strokeStyle = hitFlash ? '#FFF7E8' : isShadow ? '#E05270' : '#DCE6F2';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          // Fletching vanes
+          ctx.fillStyle = hitFlash ? '#FFF7E8' : isShadow ? '#FF5E7E' : '#F4F8FC';
+          ctx.beginPath();
+          ctx.ellipse(ax - 6, ay - 8, 4.5, 2.2, 0.75, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = outline;
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+        }
+        // Gleaming silver-white archery shoulder guard (sode)
+        const sodeGrad = ctx.createLinearGradient(-27, -51, -13, -34);
+        if (isShadow) {
+          sodeGrad.addColorStop(0, '#4A2438');
+          sodeGrad.addColorStop(1, '#1B1420');
+        } else {
+          sodeGrad.addColorStop(0, '#FFFFFF');
+          sodeGrad.addColorStop(0.55, '#D4DFEC');
+          sodeGrad.addColorStop(1, '#7D8FA6');
+        }
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : sodeGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        ctx.roundRect(-26, -49, 13, 16, 3);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // TSUBAKI: Draped camellia-rose silk shoulder stole (hagoromo collar) + gold blossom clasp
+      if (f.data.id === 'tsubaki') {
+        ctx.save();
+        const stoleGrad = ctx.createLinearGradient(-24, -50, 22, -36);
+        if (isShadow) {
+          stoleGrad.addColorStop(0, '#381422');
+          stoleGrad.addColorStop(0.5, '#681E34');
+          stoleGrad.addColorStop(1, '#2B0D18');
+        } else {
+          stoleGrad.addColorStop(0, '#F5C4D6');
+          stoleGrad.addColorStop(0.5, '#E4729A');
+          stoleGrad.addColorStop(1, '#B33862');
+        }
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : stoleGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(-23, -46);
+        ctx.quadraticCurveTo(-8, -53, 8, -50);
+        ctx.quadraticCurveTo(21, -48, 22, -41);
+        ctx.quadraticCurveTo(10, -37, -2, -40);
+        ctx.quadraticCurveTo(-16, -37, -23, -46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
         ctx.restore();
       }
 
@@ -3328,6 +3502,192 @@
           ctx.fillRect(10.0, -65.2, 3.6, 3.6);
           ctx.fillStyle = '#FFFFFF';
           ctx.fillRect(10.4, -64.8, 1.5, 1.5);
+        }
+        ctx.restore();
+      } else if (f.data.headgear === 'kanzashi') {
+        // TSUBAKI: Glossy raven-black Edo noble chignon bun + twin gilded kanzashi hairpins + camellia ornament!
+        ctx.save();
+        const hairSway = Math.sin(t * 0.14) * 2.2;
+        const hairCol = isShadow ? '#150F1A' : '#1D1820';
+
+        // Sculpted glossy raven hair sweep + high court chignon bun (shimada)
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : hairCol;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.arc(-8, -77, 10.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(-15, -62);
+        ctx.quadraticCurveTo(-17, -79, 2, -82);
+        ctx.quadraticCurveTo(17, -80, 17, -69);
+        ctx.quadraticCurveTo(8, -72, 0, -68);
+        ctx.quadraticCurveTo(-8, -62, -15, -62);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Trailing side lock behind ear
+        ctx.beginPath();
+        ctx.moveTo(-14, -61);
+        ctx.quadraticCurveTo(-20 - hairSway * 0.4, -49, -15 - hairSway * 0.6, -40);
+        ctx.lineTo(-9, -46);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Glossy cel hair sheen crescent
+        if (!hitFlash) {
+          ctx.strokeStyle = isShadow ? 'rgba(224, 82, 112, 0.55)' : 'rgba(255, 210, 228, 0.48)';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.arc(-7, -78, 6.0, -2.4, -0.6);
+          ctx.stroke();
+        }
+
+        // Twin crossed gilded kanzashi hairpins piercing the chignon
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 5.0;
+        ctx.beginPath();
+        ctx.moveTo(-24, -85);
+        ctx.lineTo(8, -70);
+        ctx.moveTo(-20, -67);
+        ctx.lineTo(5, -88);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#FF6B88' : '#F2C65A';
+        ctx.lineWidth = 2.4;
+        ctx.stroke();
+
+        // 5-petal Camellia blossom hair clasp on temple
+        const fx = -3;
+        const fy = -74;
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : isShadow ? '#C92B4A' : '#E55B88';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 1.5;
+        for (let p = 0; p < 5; p++) {
+          const ang = (p * Math.PI * 2) / 5;
+          ctx.beginPath();
+          ctx.arc(fx + Math.cos(ang) * 4.2, fy + Math.sin(ang) * 4.2, 3.0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = isShadow ? '#FF90A8' : '#FFE084';
+        ctx.beginPath();
+        ctx.arc(fx, fy, 2.6, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dangling pink silk kanzashi tassel
+        ctx.strokeStyle = isShadow ? '#FF5E7E' : '#F29BB8';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(-17, -75);
+        ctx.quadraticCurveTo(-22 - hairSway * 0.5, -66, -19 - hairSway * 0.7, -57);
+        ctx.stroke();
+
+        // Vivid camellia-rose iris highlight
+        if (!hitFlash) {
+          ctx.fillStyle = isShadow ? '#FF4668' : '#D94878';
+          ctx.fillRect(10.0, -65.2, 3.6, 3.6);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(10.4, -64.8, 1.5, 1.5);
+        }
+        ctx.restore();
+      } else if (f.data.headgear === 'kabuto') {
+        // GIN: Obsidian Samurai Archer Kabuto Helmet + Layered Shikoro Neck Guard + Gleaming Silver Crescent Moon Crest!
+        ctx.save();
+        // Layered neck guard (shikoro) fanning down back of helmet
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : isShadow ? '#1B1420' : '#252A33';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(-14, -65);
+        ctx.lineTo(-24, -50);
+        ctx.lineTo(-8, -50);
+        ctx.lineTo(-4, -63);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        if (!hitFlash) {
+          ctx.strokeStyle = isShadow ? '#E05270' : '#DCE6F2';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(-21, -55);
+          ctx.lineTo(-9, -55);
+          ctx.stroke();
+        }
+
+        // Riveted obsidian kabuto bowl + armored visor (mabizashi)
+        const helmGrad = ctx.createLinearGradient(-16, -84, 18, -64);
+        if (isShadow) {
+          helmGrad.addColorStop(0, '#362436');
+          helmGrad.addColorStop(0.55, '#1D1522');
+          helmGrad.addColorStop(1, '#100B14');
+        } else {
+          helmGrad.addColorStop(0, '#505968');
+          helmGrad.addColorStop(0.5, '#2C323C');
+          helmGrad.addColorStop(1, '#161A20');
+        }
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : helmGrad;
+        ctx.beginPath();
+        ctx.arc(1, -67, 17.5, Math.PI * 0.96, Math.PI * 2.02);
+        ctx.lineTo(20, -67);
+        ctx.quadraticCurveTo(4, -71, -16, -65);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Silver visor rim highlight
+        if (!hitFlash) {
+          ctx.strokeStyle = isShadow ? '#FF5E7E' : '#E8F0F8';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(-12, -68);
+          ctx.quadraticCurveTo(4, -72.5, 19, -68);
+          ctx.stroke();
+        }
+
+        // Dramatic Sweeping Silver Crescent Moon Crest (Maedate) rising boldly from forehead!
+        const crestGrad = ctx.createLinearGradient(-12, -98, 22, -74);
+        if (isShadow) {
+          crestGrad.addColorStop(0, '#FF7A94');
+          crestGrad.addColorStop(0.5, '#C92B4A');
+          crestGrad.addColorStop(1, '#681226');
+        } else {
+          crestGrad.addColorStop(0, '#FFFFFF');
+          crestGrad.addColorStop(0.5, '#DCE6F2');
+          crestGrad.addColorStop(1, '#8FA3B8');
+        }
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : crestGrad;
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(8, -73);
+        ctx.quadraticCurveTo(22, -82, 24, -99);
+        ctx.quadraticCurveTo(16, -86, 5, -79);
+        ctx.quadraticCurveTo(-6, -85, -14, -95);
+        ctx.quadraticCurveTo(-10, -79, 3, -72);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Dark armored half-mask cheek guard (menpo) & cool silver-moon samurai iris
+        ctx.fillStyle = hitFlash ? '#FFF7E8' : isShadow ? '#1B1420' : '#262B34';
+        ctx.beginPath();
+        ctx.moveTo(4, -57);
+        ctx.lineTo(15.5, -57);
+        ctx.lineTo(14.5, -51);
+        ctx.lineTo(3, -51);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (!hitFlash) {
+          ctx.fillStyle = isShadow ? '#FF4668' : '#C8E2FF';
+          ctx.fillRect(10.0, -65.2, 3.8, 3.4);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(10.6, -64.8, 1.5, 1.5);
         }
         ctx.restore();
       }
@@ -3940,6 +4300,199 @@
         ctx.arc(138, 0, 4.4, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+      } else if (weapon === 'tessen') {
+        // TSUBAKI: Folding Iron War Fan (鉄扇) — wide pleated semicircular fan, camellia emblem, gilded ribs & razor steel outer rim!
+        const fanR = 62;
+        const fanSpan = 1.06; // ~61 degrees each side -> unmistakable wide pleated arc!
+        const sway = Math.sin((t || 0) * 0.22) * 3.0;
+
+        // Dangling rose-gold silk wrist tassel behind pivot
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 5.0;
+        ctx.beginPath();
+        ctx.moveTo(-4, 2);
+        ctx.quadraticCurveTo(-18, 14 + sway, -30, 22 + sway * 0.8);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#E55B88';
+        ctx.lineWidth = 2.8;
+        ctx.stroke();
+
+        // Wide pleated semicircular fan leaf (cel-shaded gradient: ivory inner to camellia rose outer)
+        const fanGrad = ctx.createRadialGradient(8, 0, 12, 8, 0, fanR);
+        if (isShadow) {
+          fanGrad.addColorStop(0, '#2B1826');
+          fanGrad.addColorStop(0.55, '#681A32');
+          fanGrad.addColorStop(0.88, '#B82648');
+          fanGrad.addColorStop(1, '#FF6B88');
+        } else {
+          fanGrad.addColorStop(0, '#FAF0E2');
+          fanGrad.addColorStop(0.42, '#F4C6D6');
+          fanGrad.addColorStop(0.84, '#C94A74');
+          fanGrad.addColorStop(1, '#E6EEF5');
+        }
+        ctx.fillStyle = fanGrad;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, fanR, -fanSpan, fanSpan);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Razor-edged steel outer rim along fan perimeter
+        ctx.strokeStyle = isShadow ? '#FF7A94' : '#F4F8FC';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, fanR - 2.2, -fanSpan + 0.04, fanSpan - 0.04);
+        ctx.stroke();
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(0, 0, fanR - 4.8, -fanSpan + 0.04, fanSpan - 0.04);
+        ctx.stroke();
+
+        // Golden decorative band & crimson camellia emblem centered on fan leaf
+        ctx.fillStyle = isShadow ? '#FF5E7E' : '#F2C65A';
+        ctx.beginPath();
+        ctx.arc(36, 0, 12, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = isShadow ? '#2A0C18' : '#C82820';
+        for (let p = 0; p < 5; p++) {
+          const ang = (p * Math.PI * 2) / 5;
+          ctx.beginPath();
+          ctx.arc(36 + Math.cos(ang) * 5.2, Math.sin(ang) * 5.2, 3.6, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.fillStyle = '#FFF4C8';
+        ctx.beginPath();
+        ctx.arc(36, 0, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 7 radiating forged-iron & gilded fan ribs (hone)
+        for (let r = 0; r <= 6; r++) {
+          const ang = -fanSpan + (r / 6) * (fanSpan * 2);
+          const isOuter = r === 0 || r === 6;
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = isOuter ? 6.2 : 2.6;
+          ctx.beginPath();
+          ctx.moveTo(0, 0);
+          ctx.lineTo(Math.cos(ang) * (fanR - 1), Math.sin(ang) * (fanR - 1));
+          ctx.stroke();
+          ctx.strokeStyle = isOuter
+            ? isShadow
+              ? '#8E203C'
+              : '#3A3538'
+            : isShadow
+            ? '#E05270'
+            : '#E5B24C';
+          ctx.lineWidth = isOuter ? 3.0 : 1.3;
+          ctx.stroke();
+        }
+
+        // Gilded rivet pivot clasp (kaname) in palm
+        ctx.fillStyle = isShadow ? '#FF708C' : '#FFE39C';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else if (weapon === 'yumi') {
+        // GIN: Asymmetric Japanese Greatbow (和弓) — tall recurved obsidian-and-silver stave, taut bowstring & nocked silver war arrow!
+        // Taut hemp/moonlight bowstring (tsuru) pulled cleanly behind grip
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 3.4;
+        ctx.beginPath();
+        ctx.moveTo(14, -74);
+        ctx.lineTo(-14, -4);
+        ctx.lineTo(12, 54);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#FF6B88' : '#F4F8FC';
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+
+        // Tall asymmetric recurved bow stave (upper limb taller than lower, true traditional yumi profile!)
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 9.4;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(14, -74);
+        ctx.bezierCurveTo(34, -52, 26, -24, 14, -4);
+        ctx.bezierCurveTo(22, 16, 28, 36, 12, 54);
+        ctx.stroke();
+
+        ctx.strokeStyle = isShadow ? '#2D1A2C' : '#262C36';
+        ctx.lineWidth = 5.4;
+        ctx.stroke();
+
+        // Silver-white birch-bark lacquer binding bands along bow limbs (to-maki)
+        const silverBand = isShadow ? '#E05270' : '#E4EEF8';
+        ctx.strokeStyle = silverBand;
+        ctx.lineWidth = 5.2;
+        const bandPts = [
+          [22, -58, 25, -49],
+          [23, -34, 21, -25],
+          [14, -10, 14, 2],
+          [19, 24, 21, 33],
+        ];
+        for (let b = 0; b < bandPts.length; b++) {
+          ctx.beginPath();
+          ctx.moveTo(bandPts[b][0], bandPts[b][1]);
+          ctx.lineTo(bandPts[b][2], bandPts[b][3]);
+          ctx.stroke();
+        }
+
+        // Gleaming silver bow tips (yahazu nocks)
+        ctx.fillStyle = isShadow ? '#FF708C' : '#FFFFFF';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(14, -74, 3.6, 0, Math.PI * 2);
+        ctx.arc(12, 54, 3.6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        // Nocked Silver War Arrow (矢) pointing horizontally forward across the bow!
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 5.4;
+        ctx.beginPath();
+        ctx.moveTo(-14, -4);
+        ctx.lineTo(66, -4);
+        ctx.stroke();
+        ctx.strokeStyle = isShadow ? '#C92B4A' : '#DCE6F2';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
+
+        // Hawk-feather fletching vanes at nock tail
+        ctx.fillStyle = isShadow ? '#FF5E7E' : '#FFFFFF';
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(-12, -4);
+        ctx.lineTo(-2, -11);
+        ctx.lineTo(7, -5);
+        ctx.lineTo(-2, 3);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Razor steel broadhead arrowhead (yajiri) gleaming ahead of bow stave
+        const headGrad = ctx.createLinearGradient(58, -10, 86, 2);
+        headGrad.addColorStop(0, isShadow ? '#FF809A' : '#FFFFFF');
+        headGrad.addColorStop(0.5, isShadow ? '#C92B4A' : '#CBD8E8');
+        headGrad.addColorStop(1, isShadow ? '#5C1022' : '#58687C');
+        ctx.fillStyle = headGrad;
+        ctx.strokeStyle = '#141210';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(60, -10.5);
+        ctx.lineTo(86, -4);
+        ctx.lineTo(60, 2.5);
+        ctx.lineTo(65, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
       }
     }
 
@@ -4106,6 +4659,108 @@
           ctx.fill();
           ctx.stroke();
           ctx.restore();
+        } else if (p.style === 'petal') {
+          // TSUBAKI: Whirling Camellia Petal Gust Vortex (花嵐)
+          const pGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, p.radius * 1.55);
+          pGlow.addColorStop(0, 'rgba(255, 210, 228, 0.72)');
+          pGlow.addColorStop(0.55, 'rgba(201, 74, 116, 0.36)');
+          pGlow.addColorStop(1, 'rgba(201, 74, 116, 0)');
+          ctx.fillStyle = pGlow;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius * 1.55, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.save();
+          ctx.rotate(frame * 0.28);
+          // Twin razor wind-crescent arcs
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 8.5;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.radius - 3, -0.9, 1.3);
+          ctx.stroke();
+          ctx.strokeStyle = '#E8739A';
+          ctx.lineWidth = 4.6;
+          ctx.stroke();
+          ctx.strokeStyle = '#FFF2F6';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+
+          // 5 orbiting camellia petals around golden stamen core
+          for (let k = 0; k < 5; k++) {
+            const ang = (k * Math.PI * 2) / 5;
+            const px2 = Math.cos(ang) * (p.radius * 0.62);
+            const py2 = Math.sin(ang) * (p.radius * 0.62);
+            ctx.save();
+            ctx.translate(px2, py2);
+            ctx.rotate(ang);
+            ctx.fillStyle = k % 2 === 0 ? '#F7B8CE' : '#C94A74';
+            ctx.strokeStyle = '#141210';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.ellipse(0, 0, 8.5, 4.6, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+            ctx.restore();
+          }
+          ctx.fillStyle = '#FFE39C';
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 5.2, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        } else if (p.style === 'arrow') {
+          // GIN: High-Velocity Silver Moon War Arrow (銀矢) with luminous lunar slipstream cone
+          const aGlow = ctx.createLinearGradient(-46, 0, 32, 0);
+          aGlow.addColorStop(0, 'rgba(180, 210, 240, 0)');
+          aGlow.addColorStop(0.65, 'rgba(216, 234, 252, 0.55)');
+          aGlow.addColorStop(1, 'rgba(255, 255, 255, 0.85)');
+          ctx.fillStyle = aGlow;
+          ctx.beginPath();
+          ctx.moveTo(32, 0);
+          ctx.lineTo(-44, -14);
+          ctx.lineTo(-34, 0);
+          ctx.lineTo(-44, 14);
+          ctx.closePath();
+          ctx.fill();
+
+          // Arrow shaft
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 6.2;
+          ctx.beginPath();
+          ctx.moveTo(-34, 0);
+          ctx.lineTo(22, 0);
+          ctx.stroke();
+          ctx.strokeStyle = '#E6F0FA';
+          ctx.lineWidth = 2.8;
+          ctx.stroke();
+
+          // Silver hawk-feather fletching
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-32, 0);
+          ctx.lineTo(-20, -9);
+          ctx.lineTo(-10, -2);
+          ctx.lineTo(-20, 9);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // Razor steel broadhead tip
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = '#141210';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(14, -8);
+          ctx.lineTo(36, 0);
+          ctx.lineTo(14, 8);
+          ctx.lineTo(19, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
         } else {
           // Glowing vermilion spirit talisman with aura
           const tGlow = ctx.createRadialGradient(0, 0, 4, 0, 0, 36);
@@ -5275,6 +5930,215 @@
         ctx.moveTo(-8, -6);
         ctx.lineTo(92, -12);
         ctx.stroke();
+      } else if (id === 'tsubaki') {
+        // TSUBAKI: Courtly iron-fan noble close-up — raven hair + golden kanzashi + camellia ornament + sweeping iron fan!
+        // Layered ivory & camellia-rose furisode collar
+        ctx.fillStyle = '#C94A74';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-125, 98);
+        ctx.lineTo(-74, 46);
+        ctx.lineTo(86, 46);
+        ctx.lineTo(125, 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sweeping glossy raven Edo coiffure & crossed golden kanzashi hairpins
+        ctx.fillStyle = '#1C1720';
+        ctx.beginPath();
+        ctx.moveTo(-98, 20);
+        ctx.quadraticCurveTo(-112, -88, -16, -98);
+        ctx.quadraticCurveTo(68, -94, 78, -42);
+        ctx.quadraticCurveTo(22, -56, -28, -46);
+        ctx.quadraticCurveTo(-68, -22, -78, 36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 10;
+        ctx.beginPath();
+        ctx.moveTo(-126, -78);
+        ctx.lineTo(24, -48);
+        ctx.stroke();
+        ctx.strokeStyle = '#F2C65A';
+        ctx.lineWidth = 5.2;
+        ctx.stroke();
+
+        // Camellia flower hair clasp
+        ctx.fillStyle = '#E55B88';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3;
+        for (let p = 0; p < 5; p++) {
+          const ang = (p * Math.PI * 2) / 5;
+          ctx.beginPath();
+          ctx.arc(-52 + Math.cos(ang) * 14, -56 + Math.sin(ang) * 14, 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.fillStyle = '#FFE39C';
+        ctx.beginPath();
+        ctx.arc(-52, -56, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sharp fierce rose-crimson noble eye
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-4, -8);
+        ctx.lineTo(54, -20);
+        ctx.lineTo(48, 6);
+        ctx.lineTo(2, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.6;
+        ctx.stroke();
+        ctx.fillStyle = '#8F1E48';
+        ctx.beginPath();
+        ctx.arc(28, -7, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#F06A96';
+        ctx.beginPath();
+        ctx.arc(29, -7, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#181210';
+        ctx.beginPath();
+        ctx.arc(30, -7, 3.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(25, -11, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Sweeping foreground open iron war-fan corner
+        ctx.fillStyle = '#F7DCE6';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-140, 108);
+        ctx.arc(-140, 108, 128, -1.25, -0.18);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.strokeStyle = '#C94A74';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.arc(-140, 108, 114, -1.2, -0.22);
+        ctx.stroke();
+
+        // Rose-gold eye flare
+        ctx.strokeStyle = 'rgba(255, 186, 210, 0.94)';
+        ctx.lineWidth = 3.0;
+        ctx.beginPath();
+        ctx.moveTo(-8, -7);
+        ctx.lineTo(94, -15);
+        ctx.stroke();
+      } else if (id === 'gin') {
+        // GIN: Obsidian-clad samurai marksman close-up — silver moon-crest kabuto + lunar eye flare + drawn silver arrow!
+        // Silver lamellar collar armor
+        ctx.fillStyle = '#2E333C';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(-125, 98);
+        ctx.lineTo(-74, 46);
+        ctx.lineTo(86, 46);
+        ctx.lineTo(125, 98);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Obsidian kabuto visor & sweeping silver crescent moon crest
+        ctx.fillStyle = '#242932';
+        ctx.beginPath();
+        ctx.moveTo(-92, -32);
+        ctx.quadraticCurveTo(-84, -104, 4, -106);
+        ctx.quadraticCurveTo(86, -98, 92, -34);
+        ctx.quadraticCurveTo(8, -54, -92, -32);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#E6F0FA';
+        ctx.beginPath();
+        ctx.moveTo(22, -52);
+        ctx.quadraticCurveTo(82, -74, 96, -118);
+        ctx.quadraticCurveTo(60, -82, 8, -70);
+        ctx.quadraticCurveTo(-48, -80, -86, -112);
+        ctx.quadraticCurveTo(-68, -68, -4, -50);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Piercing cool silver-moon marksman eye
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.moveTo(-6, -8);
+        ctx.lineTo(54, -18);
+        ctx.lineTo(48, 6);
+        ctx.lineTo(0, 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.8;
+        ctx.stroke();
+        ctx.fillStyle = '#3A5A7C';
+        ctx.beginPath();
+        ctx.arc(28, -6, 10.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#C8E6FF';
+        ctx.beginPath();
+        ctx.arc(29, -6, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#141820';
+        ctx.beginPath();
+        ctx.arc(30, -6, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.beginPath();
+        ctx.arc(25, -10, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Dark armored menpo jaw guard
+        ctx.fillStyle = '#242932';
+        ctx.beginPath();
+        ctx.moveTo(-48, 22);
+        ctx.lineTo(66, 16);
+        ctx.lineTo(52, 58);
+        ctx.quadraticCurveTo(4, 72, -46, 52);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Foreground gleaming silver arrowhead & taut bowstring
+        ctx.strokeStyle = '#E6F0FA';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-88, -96);
+        ctx.lineTo(-96, 108);
+        ctx.stroke();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.strokeStyle = outline;
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-120, 42);
+        ctx.lineTo(36, 36);
+        ctx.lineTo(18, 22);
+        ctx.lineTo(68, 36);
+        ctx.lineTo(18, 50);
+        ctx.lineTo(36, 36);
+        ctx.stroke();
+        ctx.fill();
+
+        // Moonlight silver horizontal eye flare
+        ctx.strokeStyle = 'rgba(220, 240, 255, 0.94)';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        ctx.moveTo(-8, -6);
+        ctx.lineTo(96, -12);
+        ctx.stroke();
       }
 
       // Dynamic diagonal blade sheen slashing across portrait corner
@@ -5703,11 +6567,12 @@
       ctx.textBaseline = 'middle';
       ctx.fillText(fData.kanji, W - 8, H * 0.50);
 
-      // Ground ink band
+      // Ground ink band (scales cleanly across 4:3 and 16:9 portrait canvases)
+      const groundH = Math.max(14, Math.round(H * 0.11));
       ctx.fillStyle = '#2B241E';
-      ctx.fillRect(0, H - 20, W, 20);
+      ctx.fillRect(0, H - groundH, W, groundH);
       ctx.fillStyle = '#C9963B';
-      ctx.fillRect(0, H - 21, W, 2);
+      ctx.fillRect(0, H - groundH - 1, W, 2);
 
       // Render actual cel-shaded Fighter sprite with full weapon & flowing cloth
       const mockFighter = new IB.Fighter(0, fData, 640, 1);
@@ -5717,16 +6582,26 @@
       }
       const mockGame = { stage: IB.STAGES[0], frame: 20, superFreeze: 0, koFlash: 0 };
 
+      const hScale = H / 180;
       const baseScale =
         (opts && opts.scale) ||
         (fData.id === 'tetsu'
-          ? 0.56
-          : fData.id === 'suzaku' || fData.id === 'yuki' || fData.id === 'genjo'
-          ? 0.58
-          : 0.64);
+          ? 0.54
+          : fData.id === 'suzaku' || fData.id === 'yuki' || fData.id === 'genjo' || fData.id === 'gin'
+          ? 0.55
+          : fData.id === 'tsubaki'
+          ? 0.59
+          : 0.61) * hScale;
       const anchorX =
-        (opts && opts.anchorX) || (fData.id === 'yuki' ? W * 0.40 : fData.id === 'genjo' ? W * 0.41 : W * 0.43);
-      const anchorY = (opts && opts.anchorY) || H - 14;
+        (opts && opts.anchorX) ||
+        (fData.id === 'yuki'
+          ? W * 0.40
+          : fData.id === 'genjo' || fData.id === 'gin'
+          ? W * 0.42
+          : fData.id === 'tsubaki'
+          ? W * 0.43
+          : W * 0.44);
+      const anchorY = (opts && opts.anchorY) || H - Math.round(groundH * 0.68);
 
       ctx.save();
       ctx.translate(anchorX, anchorY);
